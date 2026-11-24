@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -6,6 +6,7 @@ import * as authApi from '@/api/auth'
 import * as userApi from '@/api/user'
 import { BizError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
+import coverPhoto from '@/assets/login-cover.jpg'
 
 /**
  * P00 登录 / 注册（含学籍校验与邮箱验证码激活）。
@@ -243,13 +244,20 @@ function useDemo(account: string, password: string): void {
 </script>
 
 <template>
-  <div class="auth">
-    <div class="auth-brand">
-      <div class="brand-mark">青</div>
-      <b>青檐万灵册</b>
-    </div>
+  <div class="login-page">
+    <div class="login-book">
+      <aside class="login-cover">
+        <img class="cover-photo" :src="coverPhoto" alt="" />
+        <div class="cover-veil" aria-hidden="true"></div>
 
-    <div class="auth-card">
+        <div class="cover-foot">
+          <span class="cover-seal" aria-hidden="true"><i>青</i><i>檐</i></span>
+        </div>
+      </aside>
+
+      <main class="login-main">
+        <div class="login-form">
+        <h1 class="form-title">青檐万灵册</h1>
         <div class="auth-tabs">
           <button type="button" :class="{ on: mode === 'login' }" @click="switchMode('login')">登录</button>
           <button type="button" :class="{ on: mode === 'register' || mode === 'verify' }" @click="switchMode('register')">注册</button>
@@ -284,47 +292,50 @@ function useDemo(account: string, password: string): void {
             />
             <div v-if="fieldErrors.password" class="field-error">{{ fieldErrors.password }}</div>
           </div>
-          <button class="btn" style="width: 100%" type="submit" :disabled="submitting">
+          <button class="btn login-submit" type="submit" :disabled="submitting">
             {{ submitting ? '登录中…' : '登录' }}
           </button>
-          <div style="display: flex; gap: 8px; margin-top: 10px">
-            <button class="btn ghost sm" type="button" style="flex: 1" @click="switchMode('forgot')">忘记密码？</button>
-            <button class="btn ghost sm" type="button" style="flex: 1" @click="switchMode('appeal')">账号被禁用？申诉</button>
+          <div class="login-links">
+            <button type="button" @click="switchMode('forgot')">忘记密码</button>
+            <i>·</i>
+            <button type="button" @click="switchMode('appeal')">账号被禁用申诉</button>
           </div>
         </form>
 
-        <!-- 注册 -->
+        <!-- 注册：两列排布，与登录态同一册高 -->
         <form v-else-if="mode === 'register'" @submit.prevent="submitRegister">
-          <div class="field">
-            <label>学号（10 位数字）</label>
-            <input v-model="registerForm.account" class="input" :class="{ invalid: !!fieldErrors.account }" placeholder="例如 2023019001" />
-            <div v-if="fieldErrors.account" class="field-error">{{ fieldErrors.account }}</div>
+          <div class="field-row">
+            <div class="field">
+              <label>学号</label>
+              <input v-model="registerForm.account" class="input" :class="{ invalid: !!fieldErrors.account }" placeholder="10 位学号" />
+              <div v-if="fieldErrors.account" class="field-error">{{ fieldErrors.account }}</div>
+            </div>
+            <div class="field">
+              <label>昵称</label>
+              <input v-model="registerForm.nickname" class="input" :class="{ invalid: !!fieldErrors.nickname }" placeholder="2—16 字" />
+              <div v-if="fieldErrors.nickname" class="field-error">{{ fieldErrors.nickname }}</div>
+            </div>
+            <div class="field span2">
+              <label>校园邮箱</label>
+              <input v-model="registerForm.email" class="input" :class="{ invalid: !!fieldErrors.email }" placeholder="2023019001@stu.just.edu.cn" />
+              <div v-if="fieldErrors.email" class="field-error">{{ fieldErrors.email }}</div>
+            </div>
+            <div class="field">
+              <label>密码</label>
+              <input v-model="registerForm.password" class="input" :class="{ invalid: !!fieldErrors.password }" type="password" placeholder="8—32 位，字母+数字" />
+              <div v-if="fieldErrors.password" class="field-error">{{ fieldErrors.password }}</div>
+            </div>
+            <div class="field">
+              <label>确认密码</label>
+              <input v-model="registerForm.confirm" class="input" :class="{ invalid: !!fieldErrors.confirm }" type="password" placeholder="再输入一次" />
+              <div v-if="fieldErrors.confirm" class="field-error">{{ fieldErrors.confirm }}</div>
+            </div>
+            <div class="field span2">
+              <label>院系</label>
+              <input v-model="registerForm.dept" class="input" placeholder="可选，例如计算机学院" />
+            </div>
           </div>
-          <div class="field">
-            <label>校园邮箱</label>
-            <input v-model="registerForm.email" class="input" :class="{ invalid: !!fieldErrors.email }" placeholder="例如 2023019001@stu.just.edu.cn" />
-            <div v-if="fieldErrors.email" class="field-error">{{ fieldErrors.email }}</div>
-          </div>
-          <div class="field">
-            <label>昵称（2—16 字）</label>
-            <input v-model="registerForm.nickname" class="input" :class="{ invalid: !!fieldErrors.nickname }" />
-            <div v-if="fieldErrors.nickname" class="field-error">{{ fieldErrors.nickname }}</div>
-          </div>
-          <div class="field">
-            <label>院系（可选）</label>
-            <input v-model="registerForm.dept" class="input" placeholder="计算机学院" />
-          </div>
-          <div class="field">
-            <label>密码（8—32 位，含字母与数字）</label>
-            <input v-model="registerForm.password" class="input" :class="{ invalid: !!fieldErrors.password }" type="password" />
-            <div v-if="fieldErrors.password" class="field-error">{{ fieldErrors.password }}</div>
-          </div>
-          <div class="field">
-            <label>确认密码</label>
-            <input v-model="registerForm.confirm" class="input" :class="{ invalid: !!fieldErrors.confirm }" type="password" />
-            <div v-if="fieldErrors.confirm" class="field-error">{{ fieldErrors.confirm }}</div>
-          </div>
-          <button class="btn" style="width: 100%" type="submit" :disabled="submitting">
+          <button class="btn login-submit" type="submit" :disabled="submitting">
             {{ submitting ? '提交中…' : '注册并发送验证码' }}
           </button>
         </form>
@@ -334,19 +345,19 @@ function useDemo(account: string, password: string): void {
           <div class="state-line">
             已发送至 <b>{{ verifyState.email }}</b> · 剩余 {{ verifyState.countdown }}s
           </div>
-          <div v-if="verifyState.devCode" class="demo-accounts">
+          <div v-if="verifyState.devCode" class="code-line">
             验证码 <b>{{ verifyState.devCode }}</b>
           </div>
           <div class="field" style="margin-top: 16px">
             <label>6 位验证码</label>
             <input v-model="verifyState.code" class="input" maxlength="6" placeholder="请输入验证码" />
           </div>
-          <button class="btn" style="width: 100%" type="submit" :disabled="submitting">
-            {{ submitting ? '校验中…' : '激活账号' }}
-          </button>
-          <button class="btn ghost" style="width: 100%; margin-top: 8px" type="button" @click="switchMode('register')">
-            返回修改注册信息
-          </button>
+          <div class="login-actions">
+            <button class="btn" type="submit" :disabled="submitting">
+              {{ submitting ? '校验中…' : '激活账号' }}
+            </button>
+            <button class="btn ghost" type="button" @click="switchMode('register')">返回修改</button>
+          </div>
         </form>
 
         <!-- 找回密码 -->
@@ -364,47 +375,53 @@ function useDemo(account: string, password: string): void {
           </div>
 
           <template v-if="forgotState.sent">
-            <div class="demo-accounts" style="margin-bottom: 12px">
+            <div class="code-line" style="margin-bottom: 12px">
               已发送至 <b>{{ forgotState.emailMasked }}</b> · 剩余 {{ forgotState.countdown }}s
               <template v-if="forgotState.devCode">
                 <br />验证码 <b>{{ forgotState.devCode }}</b>
               </template>
             </div>
-            <div class="field">
-              <label>6 位验证码</label>
-              <input v-model="forgotState.code" class="input" maxlength="6" placeholder="请输入验证码" />
+            <div class="field-row">
+              <div class="field">
+                <label>验证码</label>
+                <input v-model="forgotState.code" class="input" maxlength="6" placeholder="6 位" />
+              </div>
+              <div class="field">
+                <label>新密码</label>
+                <input
+                  v-model="forgotState.password"
+                  class="input"
+                  :class="{ invalid: !!fieldErrors.newPassword }"
+                  type="password"
+                  placeholder="8—32 位，字母+数字"
+                />
+                <div v-if="fieldErrors.newPassword" class="field-error">{{ fieldErrors.newPassword }}</div>
+              </div>
+              <div class="field span2">
+                <label>确认新密码</label>
+                <input
+                  v-model="forgotState.confirm"
+                  class="input"
+                  :class="{ invalid: !!fieldErrors.confirm }"
+                  type="password"
+                  placeholder="再输入一次"
+                />
+                <div v-if="fieldErrors.confirm" class="field-error">{{ fieldErrors.confirm }}</div>
+              </div>
             </div>
-            <div class="field">
-              <label>新密码（8—32 位，含字母与数字）</label>
-              <input
-                v-model="forgotState.password"
-                class="input"
-                :class="{ invalid: !!fieldErrors.newPassword }"
-                type="password"
-              />
-              <div v-if="fieldErrors.newPassword" class="field-error">{{ fieldErrors.newPassword }}</div>
+            <div class="login-actions">
+              <button class="btn" type="submit" :disabled="submitting">
+                {{ submitting ? '重置中…' : '重置密码' }}
+              </button>
+              <button class="btn ghost" type="button" @click="switchMode('login')">返回登录</button>
             </div>
-            <div class="field">
-              <label>确认新密码</label>
-              <input
-                v-model="forgotState.confirm"
-                class="input"
-                :class="{ invalid: !!fieldErrors.confirm }"
-                type="password"
-              />
-              <div v-if="fieldErrors.confirm" class="field-error">{{ fieldErrors.confirm }}</div>
-            </div>
-            <button class="btn" style="width: 100%" type="submit" :disabled="submitting">
-              {{ submitting ? '重置中…' : '重置密码' }}
-            </button>
           </template>
-          <button v-else class="btn" style="width: 100%" type="submit" :disabled="submitting">
-            {{ submitting ? '发送中…' : '发送验证码' }}
-          </button>
-
-          <button class="btn ghost" style="width: 100%; margin-top: 8px" type="button" @click="switchMode('login')">
-            返回登录
-          </button>
+          <div v-else class="login-actions">
+            <button class="btn" type="submit" :disabled="submitting">
+              {{ submitting ? '发送中…' : '发送验证码' }}
+            </button>
+            <button class="btn ghost" type="button" @click="switchMode('login')">返回登录</button>
+          </div>
         </form>
 
         <!-- 账号禁用申诉 -->
@@ -431,20 +448,29 @@ function useDemo(account: string, password: string): void {
               <label>联系方式（可选）</label>
               <input v-model="appealState.contact" class="input" placeholder="手机号或邮箱" />
             </div>
-            <button class="btn" style="width: 100%" type="submit" :disabled="submitting">
-              {{ submitting ? '提交中…' : '提交申诉' }}
-            </button>
-            <button class="btn ghost" style="width: 100%; margin-top: 8px" type="button" @click="switchMode('login')">
-              返回登录
-            </button>
+            <div class="login-actions">
+              <button class="btn" type="submit" :disabled="submitting">
+                {{ submitting ? '提交中…' : '提交申诉' }}
+              </button>
+              <button class="btn ghost" type="button" @click="switchMode('login')">返回登录</button>
+            </div>
           </template>
         </form>
 
-        <div class="demo-accounts">
-          <button class="btn sm ghost" type="button" @click="useDemo('2023019001', 'Qy@2026')">学生 2023019001</button>
-          <button class="btn sm ghost" type="button" @click="useDemo('2023010101', 'Admin@2026')">动物管理员 2023010101</button>
-          <button class="btn sm ghost" type="button" @click="useDemo('2023010102', 'Admin@2026')">系统管理员 2023010102</button>
+        <div v-if="mode === 'login'" class="login-demo">
+          <div class="demo-label">演示账号</div>
+          <button type="button" @click="useDemo('2023019001', 'Qy@2026')">
+            <span>学生</span><b>2023019001</b>
+          </button>
+          <button type="button" @click="useDemo('2023010101', 'Admin@2026')">
+            <span>动物管理员</span><b>2023010101</b>
+          </button>
+          <button type="button" @click="useDemo('2023010102', 'Admin@2026')">
+            <span>系统管理员</span><b>2023010102</b>
+          </button>
         </div>
       </div>
+      </main>
+    </div>
   </div>
 </template>
