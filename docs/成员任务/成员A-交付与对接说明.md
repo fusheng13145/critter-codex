@@ -101,7 +101,7 @@ cd critter-frontend && npm install && npm run dev
 
 | # | 方法 | 路径 | 权限 | 关键规则 |
 |---|---|---|---|---|
-| 1 | POST | `/auth/password/code` | 公开 | 验证码 5 分钟有效，走 `KeyValueStore` 键 `pwd:code:{学号}`；禁用账号不发码（30104），只能走申诉 |
+| 1 | POST | `/auth/password/code` | 公开 | 验证码 5 分钟有效，先经 SMTP 发到账号邮箱再写 `KeyValueStore` 键 `pwd:code:{学号}`；禁用账号不发码（30104），只能走申诉 |
 | 2 | PUT | `/auth/password` | 公开 | 凭码重置；验证码错 30105 且计数与登录共用（账号 + IP），5 次锁 10 分钟 30103；成功写 min-iat 让旧令牌失效 |
 | 3 | POST | `/users/me/appeals` | 公开 | 账号不存在 30410、非禁用态 30402、已有待处理申诉幂等返回原记录；落 `sys_appeal` |
 | 4 | PUT | `/roles/{id}/permissions` | 系统 | `preview=true` 只回差异不落库；系统管理员必须保留 `menu:admin` + `role:manage`，否则 30301；SYS_ADMIN / SYSTEM_ADMIN 双码同步 |
@@ -131,7 +131,7 @@ cd critter-frontend && npm install && npm run dev
 | P01 首页 | `/` | 指标卡、近半年新增、待办（管理员）、身份与菜单（学生）、后台动态（系统管理员） |
 | P09 统计 | `/stats` | 生物/资金/效率三块 + 项目明细 + 区间筛选；"导出报表"接真实接口，>5 万行自动转异步并轮询 |
 | P10 后台 | `/admin` | 四个页签：操作日志 / 用户与申请 / 数据字典 / 角色权限（角色页可在线改：勾选 → 预览差异 → 确认保存） |
-| P11 个人中心 | `/me` | 资料、改密、身份申请、我的申请、**账号申诉**、登录日志 |
+| P11 个人中心 | `/me` | 资料卡（学校/学院/邮箱/手机号）、改密、身份申请、我的申请与关注双栏、我的捐赠、**账号申诉**；登录日志仅系统管理员可见 |
 
 **B/C 的页面已留占位路由**（`/animals` `/adopt` `/report` `/fund` `/medical` `/tasks` `/messages`），占位页列出该页契约接口与共享资产，接上自己的视图即可。侧栏菜单、面包屑、权限判断全部由后端 `menus` 驱动，**不要在前端写死角色判断**。
 

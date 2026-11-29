@@ -85,7 +85,7 @@
 
 | 优先级 | 功能点 / 事项 | 对应接口 | 价值 | 前置条件 |
 |---|---|---|---|---|
-| 高 | 找回密码 | POST /auth/password/code、PUT /auth/password | 账号自助恢复，减少人工重置 | 邮件通道确认可用 |
+| 高 | 找回密码 | POST /auth/password/code、PUT /auth/password | 账号自助恢复，减少人工重置 | 已接入 QQ SMTP，发信验证通过 |
 | 高 | 账号禁用与申诉 | PUT /users/{id}/status、POST /users/me/appeals | 违规账号可治理、可恢复 | 角色权限已稳定 |
 | 高 | 角色权限细粒度配置 | PUT /roles/{id}/permissions | 不必改代码即可调整菜单与接口权限 | 基础角色已跑通 |
 | 中 | 字典新增与停用 | POST /dicts、PUT /dicts/{id} | 不再依赖 SQL 改字典 | 字典已被各表单使用 |
