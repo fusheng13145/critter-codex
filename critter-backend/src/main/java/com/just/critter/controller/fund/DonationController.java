@@ -94,7 +94,7 @@ public class DonationController {
     }
 
     @PutMapping("/{donationNo}/flag")
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<DonationFlagResult> flag(@PathVariable String donationNo,
                                            @RequestBody(required = false) FlagDonationRequest request) {
         CurrentUser actor = AuthContext.require();

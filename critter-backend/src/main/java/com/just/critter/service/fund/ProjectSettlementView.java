@@ -14,7 +14,7 @@ public record ProjectSettlementView(
         int totalSpent,
         int balance,
         String balanceTo,
-        List<String> attachments,
+        List<SettlementAttachmentView> attachments,
         OffsetDateTime publishedAt,
         List<SettlementNoteView> appendNotes) {
 }

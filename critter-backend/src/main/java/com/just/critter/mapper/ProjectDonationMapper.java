@@ -31,7 +31,9 @@ public interface ProjectDonationMapper {
                    amount AS amount, message AS message, verified_at AS verifiedAt
             FROM donation
             WHERE project_id = #{projectId} AND status = 'VERIFIED'
-            ORDER BY verified_at DESC, id DESC
+            -- 按自增主键倒序＝实际入账顺序；演示数据的 verified_at 落在未来日期，
+            -- 按时间排会把刚核对的新单子挤出最近 10 条。
+            ORDER BY id DESC
             LIMIT #{limit}
             """)
     List<Map<String, Object>> recentVerified(@Param("projectId") Long projectId, @Param("limit") int limit);

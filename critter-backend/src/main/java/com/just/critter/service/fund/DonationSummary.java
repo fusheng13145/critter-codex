@@ -1,6 +1,7 @@
 package com.just.critter.service.fund;
 
 import com.just.critter.domain.enums.DonationStatus;
+import com.just.critter.domain.enums.ProjectStatus;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -12,6 +13,7 @@ public record DonationSummary(
         String donationNo,
         String projectNo,
         String projectName,
+        ProjectStatus projectStatus,
         Long userId,
         String donorDisplay,
         Integer amount,

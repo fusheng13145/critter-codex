@@ -7,6 +7,7 @@ import { BizError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import PageHero from '@/components/PageHero.vue'
 import SectionTabs from '@/components/SectionTabs.vue'
+import { FUND_TABS } from '@/constants/navigation'
 import PanelCard from '@/components/PanelCard.vue'
 import PageState from '@/components/PageState.vue'
 import StatusTag from '@/components/StatusTag.vue'
@@ -173,13 +174,7 @@ onMounted(load)
       </template>
     </PageHero>
 
-    <SectionTabs
-      :items="[
-        { label: '募捐项目', path: '/projects', matchPrefix: true },
-        { label: '资金台账', path: '/ledger', adminOnly: true },
-        { label: '支出复核', path: '/expenses', adminOnly: true },
-      ]"
-    />
+    <SectionTabs :items="FUND_TABS" />
 
     <PageState :loading="loading" :error="errorText" :empty="!project">
       <template v-if="project">
@@ -272,25 +267,26 @@ onMounted(load)
           </PanelCard>
         </div>
 
-        <PanelCard title="已入账捐赠">
-          <div v-if="!project.donations.length" class="muted empty-line">暂无已入账捐赠</div>
-          <ul v-else class="list">
-            <li v-for="donation in project.donations" :key="donation.donationNo">
-              <span class="dot" />
-              <span class="grow">
-                <b>{{ donation.donorDisplay }}</b>
-                <span v-if="donation.message" class="muted"> · {{ donation.message }}</span>
-              </span>
-              <span class="donation-amount">{{ money(donation.amount) }}</span>
-              <span class="time">{{ donation.verifiedAt ? dateTime(donation.verifiedAt) : '—' }}</span>
-            </li>
-          </ul>
+        <div class="panel-stack">
+          <PanelCard title="已入账捐赠">
+            <div v-if="!project.donations.length" class="muted empty-line">暂无已入账捐赠</div>
+            <ul v-else class="list donation-list">
+              <li v-for="donation in project.donations" :key="donation.donationNo">
+                <span class="dot" />
+                <span class="grow donation-who">
+                  <b>{{ donation.donorDisplay }}</b>
+                  <span v-if="donation.message" class="muted"> · {{ donation.message }}</span>
+                </span>
+                <span class="donation-amount">{{ money(donation.amount) }}</span>
+                <span class="time">{{ donation.verifiedAt ? dateTime(donation.verifiedAt) : '—' }}</span>
+              </li>
+            </ul>
+          </PanelCard>
 
-        </PanelCard>
+          <CommentPanel biz-type="PROJECT" :biz-id="project.projectNo" />
 
-        <CommentPanel biz-type="PROJECT" :biz-id="project.projectNo" />
-
-        <DonationPanel v-if="animalAdmin" :project-no="project.projectNo" @changed="afterChange" />
+          <DonationPanel v-if="animalAdmin" :project-no="project.projectNo" @changed="afterChange" />
+        </div>
       </template>
     </PageState>
 
@@ -401,10 +397,53 @@ onMounted(load)
   font-size: 12px;
 }
 
+/* 底部三块面板统一拉开间距，避免卡片上下贴在一起。 */
+.panel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 18px;
+}
+
 .donation-amount {
   color: var(--accent);
   font-weight: 600;
   white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 捐赠流水分列对齐：留言占主列，金额与时间各占独立列，避免右侧挤成一团。 */
+.donation-list li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto 124px;
+  column-gap: 20px;
+  padding: 13px 2px;
+  align-items: center;
+}
+
+.donation-who {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.donation-list .time {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 760px) {
+  .donation-list li {
+    grid-template-columns: 8px minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
+
+  .donation-list .time {
+    display: none;
+  }
 }
 
 @media (max-width: 1000px) {

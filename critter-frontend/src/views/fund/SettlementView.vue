@@ -6,6 +6,7 @@ import { BizError } from '@/api/http'
 import { fileContentUrl } from '@/api/file'
 import PageHero from '@/components/PageHero.vue'
 import SectionTabs from '@/components/SectionTabs.vue'
+import { FUND_TABS } from '@/constants/navigation'
 import PanelCard from '@/components/PanelCard.vue'
 import PageState from '@/components/PageState.vue'
 import { dateTime, money } from '@/utils/format'
@@ -77,13 +78,7 @@ async function appendNote(): Promise<void> {
       </template>
     </PageHero>
 
-    <SectionTabs
-      :items="[
-        { label: '募捐项目', path: '/projects' },
-        { label: '资金台账', path: '/ledger', adminOnly: true },
-        { label: '支出复核', path: '/expenses', adminOnly: true },
-      ]"
-    />
+    <SectionTabs :items="FUND_TABS" />
 
     <PageState :loading="loading" :error="errorText" :empty="!settlement">
       <template v-if="settlement">
@@ -123,15 +118,17 @@ async function appendNote(): Promise<void> {
           <div v-if="!settlement.attachments.length" class="muted empty-line">未上传附件</div>
           <div v-else class="attachment-list">
             <a
-              v-for="(fileId, index) in settlement.attachments"
-              :key="fileId"
+              v-for="(file, index) in settlement.attachments"
+              :key="file.fileId"
               class="attachment"
-              :href="fileContentUrl(fileId)"
+              :href="fileContentUrl(file.fileId)"
               target="_blank"
               rel="noopener"
             >
-              附件 {{ index + 1 }}
-              <span class="mono">{{ fileId }}</span>
+              <span class="attachment-name">
+                {{ file.name && file.name !== file.fileId ? file.name : `附件 ${index + 1}` }}
+              </span>
+              <span class="muted small">附件 {{ index + 1 }}</span>
             </a>
           </div>
         </PanelCard>
@@ -156,7 +153,7 @@ async function appendNote(): Promise<void> {
             </div>
           </div>
 
-          <div v-if="auth.isAdmin" class="note-form">
+          <div v-if="auth.isAnimalAdmin" class="note-form">
             <textarea
               v-model="noteText"
               class="textarea"
@@ -229,8 +226,15 @@ async function appendNote(): Promise<void> {
   border-color: var(--accent);
 }
 
-.attachment .mono {
-  color: var(--muted);
+.attachment-name {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.attachment .muted {
   font-size: 11px;
 }
 

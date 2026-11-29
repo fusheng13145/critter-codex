@@ -8,6 +8,9 @@ import com.just.critter.domain.model.ProjectBudget;
 import com.just.critter.mapper.ProjectBudgetMapper;
 import com.just.critter.mapper.ProjectDonationMapper;
 import com.just.critter.mapper.ProjectMapper;
+import com.just.critter.interaction.repository.InteractionRepository;
+import com.just.critter.message.repository.MessageRepository;
+import com.just.critter.message.service.MessageWrite;
 import com.just.critter.support.exception.BusinessException;
 import com.just.critter.support.exception.ErrorCode;
 import com.just.critter.support.log.AuditLogService;
@@ -57,13 +60,18 @@ class ProjectServiceTest {
     private ProjectDonationMapper donationMapper;
     @Mock
     private AuditLogService auditLog;
+    @Mock
+    private InteractionRepository follows;
+    @Mock
+    private MessageRepository messages;
 
     private ProjectService service;
 
     @BeforeEach
     void setUp() {
         service = new ProjectService(projectMapper, budgetMapper, donationMapper,
-                new ProjectCodeGenerator((bizType, year) -> 7, CLOCK), auditLog, CLOCK);
+                new ProjectCodeGenerator((bizType, year) -> 7, CLOCK), auditLog,
+                follows, messages, CLOCK);
     }
 
     @Test
@@ -141,10 +149,11 @@ class ProjectServiceTest {
     }
 
     @Test
-    @DisplayName("审核通过：PENDING_AUDIT -> FUNDING，写审核人")
+    @DisplayName("审核通过：PENDING_AUDIT -> FUNDING，写审核人并推送项目关注者")
     void audit_approve_moves_to_funding() {
         Project project = project(ProjectStatus.PENDING_AUDIT, 11L);
         when(projectMapper.selectByProjectNo("PRJ-2026-007")).thenReturn(project);
+        when(follows.findFollowerIds("PROJECT", "PRJ-2026-007")).thenReturn(List.of(2001L, 2002L));
 
         ProjectAuditResult result = service.audit("PRJ-2026-007",
                 new ProjectAuditCommand("APPROVE", null), admin());
@@ -154,6 +163,16 @@ class ProjectServiceTest {
         assertThat(project.getAuditorId()).isEqualTo(9001L);
         verify(projectMapper).updateById(project);
         verify(auditLog).successAs(any(Long.class), any(), any(), any(), any(), any(), any());
+
+        ArgumentCaptor<MessageWrite> messageCaptor = ArgumentCaptor.forClass(MessageWrite.class);
+        verify(messages, org.mockito.Mockito.times(2)).insert(messageCaptor.capture());
+        assertThat(messageCaptor.getAllValues()).allSatisfy(message -> {
+            assertThat(message.type()).isEqualTo("FOLLOW_UPDATE");
+            assertThat(message.bizType()).isEqualTo("PROJECT");
+            assertThat(message.bizId()).isEqualTo("PRJ-2026-007");
+        });
+        assertThat(messageCaptor.getAllValues()).extracting(MessageWrite::receiverId)
+                .containsExactly(2001L, 2002L);
     }
 
     @Test

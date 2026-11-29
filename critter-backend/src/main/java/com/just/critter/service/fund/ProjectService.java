@@ -16,6 +16,9 @@ import com.just.critter.domain.statemachine.TransitionContext;
 import com.just.critter.mapper.ProjectBudgetMapper;
 import com.just.critter.mapper.ProjectDonationMapper;
 import com.just.critter.mapper.ProjectMapper;
+import com.just.critter.interaction.repository.InteractionRepository;
+import com.just.critter.message.repository.MessageRepository;
+import com.just.critter.message.service.MessageWrite;
 import com.just.critter.support.api.PageQuery;
 import com.just.critter.support.api.PageResult;
 import com.just.critter.support.exception.BusinessException;
@@ -67,6 +70,8 @@ public class ProjectService {
     private final ProjectDonationMapper donations;
     private final ProjectCodeGenerator codeGenerator;
     private final AuditLogService auditLog;
+    private final InteractionRepository follows;
+    private final MessageRepository messages;
     private final Clock clock;
 
     public ProjectService(ProjectMapper projects,
@@ -74,12 +79,16 @@ public class ProjectService {
                           ProjectDonationMapper donations,
                           ProjectCodeGenerator codeGenerator,
                           AuditLogService auditLog,
+                          InteractionRepository follows,
+                          MessageRepository messages,
                           Clock clock) {
         this.projects = projects;
         this.budgets = budgets;
         this.donations = donations;
         this.codeGenerator = codeGenerator;
         this.auditLog = auditLog;
+        this.follows = follows;
+        this.messages = messages;
         this.clock = clock;
     }
 
@@ -168,6 +177,10 @@ public class ProjectService {
         project.setUpdatedAt(now);
         projects.updateById(project);
 
+        if (event == ProjectEvent.APPROVE) {
+            notifyProjectFollowers(project, "已上架募捐", now);
+        }
+
         auditLog.successAs(actor == null ? 0L : actor.id(),
                 actor == null || actor.primaryRole() == null ? "ANIMAL_ADMIN" : actor.primaryRole(),
                 event == ProjectEvent.APPROVE ? "PROJECT_APPROVE" : "PROJECT_REJECT",
@@ -204,8 +217,10 @@ public class ProjectService {
         }
         String keyword = filter == null ? null : trimToNull(filter.keyword());
         if (keyword != null) {
-            query.and(w -> w.like(Project::getName, keyword)
-                    .or().like(Project::getPurpose, keyword));
+            // 关键字段与前端占位一致：项目编号 / 名称。purpose 是整段说明，
+            // 参与模糊匹配会让“观察”这类词命中一堆标题无关的项目。
+            query.and(w -> w.like(Project::getProjectNo, keyword)
+                    .or().like(Project::getName, keyword));
         }
         query.orderByDesc(Project::getCreatedAt).orderByDesc(Project::getId);
 
@@ -496,8 +511,20 @@ public class ProjectService {
         return Math.max(0, ChronoUnit.DAYS.between(today, project.getEndDate()));
     }
 
-    private Role roleOf(CurrentUser actor) {
-        if (actor == null || actor.primaryRole() == null) {
+    /** 关注该项目的用户收到更新提醒（FOLLOW_UPDATE）；旁路通知，不阻断主事务。 */
+    private void notifyProjectFollowers(Project project, String actionLabel, LocalDateTime now) {
+        List<Long> followerIds = follows.findFollowerIds("PROJECT", project.getProjectNo());
+        if (followerIds == null || followerIds.isEmpty()) {
+            return;
+        }
+        String title = "项目「" + project.getName() + "」" + actionLabel;
+        for (Long receiverId : followerIds) {
+            messages.insert(new MessageWrite(receiverId, "FOLLOW_UPDATE", title,
+                    "PROJECT", project.getProjectNo(), null, now));
+        }
+    }
+
+    private Role roleOf(CurrentUser actor) {        if (actor == null || actor.primaryRole() == null) {
             return Role.STUDENT;
         }
         try {

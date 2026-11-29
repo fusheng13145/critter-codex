@@ -7,6 +7,9 @@ import com.just.critter.mapper.ExpenseMapper;
 import com.just.critter.mapper.ProjectMapper;
 import com.just.critter.mapper.ProjectSettlementMapper;
 import com.just.critter.mapper.ProjectSettlementNoteMapper;
+import com.just.critter.interaction.repository.InteractionRepository;
+import com.just.critter.message.repository.MessageRepository;
+import com.just.critter.service.support.FileService;
 import com.just.critter.support.exception.BusinessException;
 import com.just.critter.support.log.AuditLogService;
 import com.just.critter.support.security.CurrentUser;
@@ -58,6 +61,12 @@ class ProjectSettlementNoteTest {
     private ProjectSettlementNoteMapper notes;
     @Mock
     private AuditLogService auditLog;
+    @Mock
+    private InteractionRepository follows;
+    @Mock
+    private MessageRepository messages;
+    @Mock
+    private FileService files;
 
     @Test
     @DisplayName("追加说明：写入 note 表并以 appendNotes 返回，公示正文保持不变")
@@ -85,7 +94,7 @@ class ProjectSettlementNoteTest {
         when(notes.selectList(any())).thenReturn(List.of(note));
 
         ProjectSettlementService service = new ProjectSettlementService(
-                projects, expenses, settlements, notes, auditLog, CLOCK);
+                projects, expenses, settlements, notes, auditLog, follows, messages, files, CLOCK);
         ProjectSettlementView view = service.appendNote("PRJ-2026-001",
                 new AppendSettlementNoteCommand("补充：新增 2 只幼猫已安排领养"), admin());
 
@@ -102,7 +111,7 @@ class ProjectSettlementNoteTest {
     @DisplayName("非管理员或未公示项目：拒绝追加")
     void append_rejects_non_admin_and_unpublished() {
         ProjectSettlementService service = new ProjectSettlementService(
-                projects, expenses, settlements, notes, auditLog, CLOCK);
+                projects, expenses, settlements, notes, auditLog, follows, messages, files, CLOCK);
         CurrentUser student = new CurrentUser(2002L, "2023020002", "学生", "STUDENT",
                 Set.of("STUDENT"), "计算机学院", "jwt-2", null);
         assertThatThrownBy(() -> service.appendNote("PRJ-2026-001",
