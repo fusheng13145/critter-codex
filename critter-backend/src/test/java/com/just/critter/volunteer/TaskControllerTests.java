@@ -28,6 +28,7 @@ import java.util.Set;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -115,6 +116,17 @@ class TaskControllerTests {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(20003));
+    }
+
+    @Test
+    @DisplayName("取消报名：DELETE 返回释放名额后的任务")
+    void cancelsTaskSignup() throws Exception {
+        when(taskService.cancel(4L, 1001L)).thenReturn(taskView());
+
+        mockMvc.perform(delete("/api/v1/tasks/4/join"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.joinedByMe").value(false));
     }
 
     @Test

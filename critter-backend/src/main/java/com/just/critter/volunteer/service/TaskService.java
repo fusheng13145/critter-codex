@@ -129,6 +129,32 @@ public class TaskService {
     }
 
     @Transactional
+    public TaskView cancel(long taskId, long userId) {
+        requireActiveVolunteer(userId);
+        TaskRecord task = repository.findTaskForUpdate(taskId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RECORD_NOT_FOUND));
+        TaskSignupRecord signup = repository.findSignup(taskId, userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RECORD_NOT_FOUND));
+        if (signup.checkinAt() != null || signup.absent()) {
+            throw new BusinessException(ErrorCode.STATE_TRANSITION_INVALID);
+        }
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (repository.deleteSignup(taskId, userId) == 0) {
+            throw new BusinessException(ErrorCode.CONCURRENT_CONFLICT);
+        }
+        if (repository.decrementJoined(taskId, now) == 0) {
+            throw new BusinessException(ErrorCode.CONCURRENT_CONFLICT);
+        }
+        int joined = Math.max(0, task.joined() - 1);
+        String status = "FULL".equals(task.status()) ? "OPEN" : task.status();
+        TaskView view = new TaskView(task.id(), task.taskNo(), task.title(), task.type(),
+                task.description(), task.pointId(), task.pointName(), task.startAt(),
+                task.quota(), joined, task.durationHours(), status, false, null, null);
+        audit.success("TASK_CANCEL", "TASK", String.valueOf(taskId), signup, view);
+        return view;
+    }
+
+    @Transactional
     public TaskCheckinView checkin(long taskId, TaskCheckinCommand command, long userId) {
         String photo = requireText(command.photo(), MAX_PHOTO);
         VolunteerRecord volunteer = requireActiveVolunteer(userId);
@@ -162,8 +188,13 @@ public class TaskService {
     }
 
     private VolunteerRecord requireActiveVolunteer(long userId) {
-        VolunteerRecord volunteer = repository.findVolunteer(userId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.ROLE_MISMATCH));
+        VolunteerRecord volunteer = repository.findVolunteer(userId).orElse(null);
+        if (volunteer == null) {
+            // 身份审批只写 sys_user_role，业务档案可能尚未落地；首次接单补建，避免已授身份无法报名。
+            repository.ensureVolunteer(userId);
+            volunteer = repository.findVolunteer(userId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.ROLE_MISMATCH));
+        }
         if (!ACTIVE_VOLUNTEER.contains(volunteer.status())) {
             throw new BusinessException(ErrorCode.ROLE_MISMATCH);
         }

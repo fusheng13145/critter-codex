@@ -4,6 +4,9 @@ import com.just.critter.domain.model.TaskEntity;
 import com.just.critter.domain.model.TaskRow;
 import com.just.critter.domain.model.TaskSignupEntity;
 import com.just.critter.domain.model.TaskSignupRow;
+import com.just.critter.domain.model.HoursDetailRow;
+import com.just.critter.domain.model.SignupDetailRow;
+import com.just.critter.domain.model.SuspendedVolunteerRow;
 import com.just.critter.domain.model.VolunteerRow;
 import com.just.critter.mapper.TaskMapper;
 import com.just.critter.volunteer.service.SignupWrite;
@@ -34,6 +37,11 @@ public class MyBatisTaskRepository implements TaskRepository {
         return row == null ? Optional.empty()
                 : Optional.of(new VolunteerRecord(row.getStatus(),
                         row.getTotalHours() == null ? BigDecimal.ZERO : row.getTotalHours()));
+    }
+
+    @Override
+    public void ensureVolunteer(long userId) {
+        mapper.ensureVolunteer(userId);
     }
 
     @Override
@@ -119,6 +127,16 @@ public class MyBatisTaskRepository implements TaskRepository {
     }
 
     @Override
+    public int deleteSignup(long taskId, long userId) {
+        return mapper.deleteSignup(taskId, userId);
+    }
+
+    @Override
+    public int decrementJoined(long taskId, LocalDateTime updatedAt) {
+        return mapper.decrementJoined(taskId, updatedAt);
+    }
+
+    @Override
     public int markFull(long taskId, LocalDateTime updatedAt) {
         return mapper.markFull(taskId, updatedAt);
     }
@@ -148,6 +166,37 @@ public class MyBatisTaskRepository implements TaskRepository {
                         row.getTaskStatus(), row.getCheckinAt() != null,
                         Boolean.TRUE.equals(row.getAbsent())))
                 .toList();
+    }
+
+    @Override
+    public List<HoursDetailRow> findHoursDetail(long userId, LocalDateTime from,
+                                                LocalDateTime toExclusive) {
+        return mapper.findHoursDetail(userId, from, toExclusive);
+    }
+
+    @Override
+    public List<SignupDetailRow> findSignupsByTask(long taskId) {
+        return mapper.findSignupsByTask(taskId);
+    }
+
+    @Override
+    public int markAbsent(long taskId, long userId, LocalDateTime updatedAt) {
+        return mapper.markAbsent(taskId, userId, updatedAt);
+    }
+
+    @Override
+    public List<Boolean> recentAbsentFlags(long userId) {
+        return mapper.recentAbsentFlags(userId);
+    }
+
+    @Override
+    public int updateVolunteerStatus(long userId, String status, LocalDateTime updatedAt) {
+        return mapper.updateVolunteerStatus(userId, status, updatedAt);
+    }
+
+    @Override
+    public List<SuspendedVolunteerRow> findSuspendedVolunteers() {
+        return mapper.findSuspendedVolunteers();
     }
 
     private TaskRecord toRecord(TaskRow row) {
