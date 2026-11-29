@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import * as rescueApi from '@/api/rescue'
@@ -37,6 +37,14 @@ const speciesOptions = ref<SpeciesView[]>([])
 const submitting = ref(false)
 const uploaded = ref(false)
 const errors = reactive<Record<string, string>>({})
+
+watch(
+  () => form.photos.length,
+  (count) => {
+    // 照片补传成功后，“至少上传 1 张现场照片”的旧提示立即清除，避免再次提交才通过。
+    if (count > 0 && errors.photos && errors.photos.includes('照片')) delete errors.photos
+  },
+)
 const lastCreated = ref<CreatedReport | null>(null)
 const lastPointName = ref('')
 

@@ -6,6 +6,7 @@ import * as rescueApi from '@/api/rescue'
 import { BizError } from '@/api/http'
 import PageHero from '@/components/PageHero.vue'
 import SectionTabs from '@/components/SectionTabs.vue'
+import { RESCUE_TABS } from '@/constants/navigation'
 import StatusTag from '@/components/StatusTag.vue'
 import PhotoGallery from '@/components/PhotoGallery.vue'
 import { dateTime } from '@/utils/format'
@@ -95,13 +96,7 @@ onMounted(load)
       </template>
     </PageHero>
 
-    <SectionTabs
-      :items="[
-        { label: '我要上报', path: '/report' },
-        { label: '我的上报', path: '/report/mine' },
-        { label: '工单看板', path: '/orders', adminOnly: true },
-      ]"
-    />
+    <SectionTabs :items="RESCUE_TABS" />
 
     <div v-if="errorText" class="notice">{{ errorText }}</div>
     <div v-else-if="loading" class="notice">上报列表加载中…</div>

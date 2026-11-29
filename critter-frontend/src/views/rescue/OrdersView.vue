@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import * as rescueApi from '@/api/rescue'
 import { BizError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import PageHero from '@/components/PageHero.vue'
 import SectionTabs from '@/components/SectionTabs.vue'
+import { RESCUE_TABS } from '@/constants/navigation'
 import PageState from '@/components/PageState.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import PhotoGallery from '@/components/PhotoGallery.vue'
@@ -29,7 +29,6 @@ import type {
  * 状态流转由后端状态机裁决，前端只渲染 allowed，不自行推导“下一步”。
  */
 
-const router = useRouter()
 const auth = useAuthStore()
 
 const query = reactive({
@@ -162,22 +161,13 @@ onMounted(() => {
 
 <template>
   <div>
-    <PageHero
-      title="工单看板"
-    >
+    <PageHero title="工单看板">
       <template #actions>
-        <button class="btn ghost" type="button" @click="router.push('/report')">上报处理</button>
         <button class="btn ghost" type="button" :disabled="loading" @click="load">刷新</button>
       </template>
     </PageHero>
 
-    <SectionTabs
-      :items="[
-        { label: '我要上报', path: '/report' },
-        { label: '我的上报', path: '/report/mine' },
-        { label: '工单看板', path: '/orders', adminOnly: true },
-      ]"
-    />
+    <SectionTabs :items="RESCUE_TABS" />
 
     <div v-if="!auth.isAdmin" class="notice">工单看板仅 ANIMAL_ADMIN / SYSTEM_ADMIN 可见。</div>
 
