@@ -1,20 +1,25 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import * as adoptionsApi from '@/api/adoptions'
 import { BizError } from '@/api/http'
 import PageHero from '@/components/PageHero.vue'
+import SectionTabs from '@/components/SectionTabs.vue'
 import PanelCard from '@/components/PanelCard.vue'
+import { ADOPT_TABS } from '@/constants/navigation'
 import AdoptionPaymentDialog from '@/components/AdoptionPaymentDialog.vue'
 import { useAuthStore } from '@/stores/auth'
-import type { AdoptionDetail } from '@/api/types'
+import type { AdoptionDetail, AdoptionVisitView } from '@/api/types'
 import {
   adoptionStatusLabel,
   adoptionStatusType,
   dateTime,
   money,
   periodLabel,
+  toOffsetIso,
+  visitStatusLabel,
+  visitStatusType,
 } from '@/utils/format'
 
 /** 认养详情：状态、缴费流水、证书入口，管理员可继续入账 / 终止。 */
@@ -23,26 +28,99 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const no = computed(() => String(route.params.no ?? ''))
-const isAdmin = computed(() => auth.isAdmin)
+const isAdmin = computed(() => auth.isAnimalAdmin)
 
 const detail = ref<AdoptionDetail | null>(null)
 const loading = ref(true)
 const errorText = ref('')
+
+const visits = ref<AdoptionVisitView[]>([])
+const visitsLoading = ref(false)
+const visitVisible = ref(false)
+const visitBusy = ref(false)
+const decideBusy = ref(0)
+const visitForm = reactive({ plannedAt: null as Date | null, note: '' })
 
 const paymentVisible = ref(false)
 const terminateVisible = ref(false)
 const terminateForm = reactive({ reason: '' })
 const terminating = ref(false)
 
+const isOwner = computed(() => detail.value != null && auth.user?.id === detail.value.userId)
+
 async function load(): Promise<void> {
   loading.value = true
   errorText.value = ''
   try {
     detail.value = await adoptionsApi.fetchAdoptionDetail(no.value)
+    await loadVisits()
   } catch (error) {
     errorText.value = error instanceof BizError ? error.message : '认养详情加载失败'
   } finally {
     loading.value = false
+  }
+}
+
+async function loadVisits(): Promise<void> {
+  if (!detail.value) return
+  visitsLoading.value = true
+  try {
+    visits.value = await adoptionsApi.fetchVisits(no.value)
+  } catch {
+    visits.value = []
+  } finally {
+    visitsLoading.value = false
+  }
+}
+
+function openVisit(): void {
+  visitForm.plannedAt = null
+  visitForm.note = ''
+  visitVisible.value = true
+}
+
+async function submitVisit(): Promise<void> {
+  if (!visitForm.plannedAt) {
+    ElMessage.warning('请选择探视时间')
+    return
+  }
+  visitBusy.value = true
+  try {
+    await adoptionsApi.createVisit(no.value, {
+      plannedAt: toOffsetIso(visitForm.plannedAt),
+      note: visitForm.note.trim() || undefined,
+    })
+    visitVisible.value = false
+    ElMessage.success('探视预约已提交，等待审批')
+    await loadVisits()
+  } catch (error) {
+    ElMessage.error(error instanceof BizError ? error.message : '预约提交失败')
+  } finally {
+    visitBusy.value = false
+  }
+}
+
+async function decideVisit(row: AdoptionVisitView, approve: boolean): Promise<void> {
+  if (decideBusy.value) return
+  let reviewNote: string | undefined
+  if (!approve) {
+    const { value } = await ElMessageBox.prompt('请填写驳回说明（可选）', '驳回探视预约', {
+      confirmButtonText: '驳回',
+      cancelButtonText: '取消',
+      inputType: 'textarea',
+      inputValidator: () => true,
+    }).catch(() => ({ value: undefined as string | undefined, action: 'cancel' }))
+    reviewNote = typeof value === 'string' ? value.trim() || undefined : undefined
+  }
+  decideBusy.value = row.id
+  try {
+    await adoptionsApi.decideVisit(no.value, row.id, { approve, reviewNote })
+    ElMessage.success(approve ? '已通过探视预约' : '已驳回探视预约')
+    await loadVisits()
+  } catch (error) {
+    ElMessage.error(error instanceof BizError ? error.message : '审批失败')
+  } finally {
+    decideBusy.value = 0
   }
 }
 
@@ -85,7 +163,6 @@ onMounted(load)
   <div>
     <PageHero :title="`认养详情 ${no}`">
       <template #actions>
-        <button class="btn ghost" type="button" @click="router.push('/adopt')">返回认养专区</button>
         <button
           v-if="detail && (detail.status === 'ACTIVE' || detail.status === 'TERMINATED')"
           class="btn"
@@ -96,6 +173,8 @@ onMounted(load)
         </button>
       </template>
     </PageHero>
+
+    <SectionTabs :items="ADOPT_TABS" />
 
     <div v-if="errorText" class="card">
       <el-empty :description="errorText" />
@@ -144,19 +223,89 @@ onMounted(load)
 
       <PanelCard title="缴费流水">
         <el-table v-if="detail?.payments.length" :data="detail.payments" size="small">
-          <el-table-column prop="paymentNo" label="流水号" min-width="140" />
-          <el-table-column label="实收" width="100">
+          <el-table-column prop="paymentNo" label="流水号" min-width="100" />
+          <el-table-column label="实收" width="80">
             <template #default="{ row }">{{ money(row.paidAmount) }}</template>
           </el-table-column>
-          <el-table-column label="到账时间" width="145">
+          <el-table-column label="到账时间" width="125">
             <template #default="{ row }">{{ dateTime(row.paidAt) }}</template>
           </el-table-column>
-          <el-table-column label="凭证" width="90">
+          <el-table-column label="凭证" width="60">
             <template #default="{ row }">{{ row.voucherFileIds.length }} 张</template>
           </el-table-column>
-          <el-table-column prop="note" label="说明" min-width="120" />
+          <el-table-column prop="note" label="说明" min-width="80" />
         </el-table>
         <el-empty v-else description="尚未入账；认养关系不会生效" :image-size="72" />
+      </PanelCard>
+
+      <PanelCard title="探视预约">
+        <template #actions>
+          <button
+            v-if="isOwner && detail?.status === 'ACTIVE'"
+            class="btn sm"
+            type="button"
+            @click="openVisit"
+          >
+            预约探视
+          </button>
+        </template>
+        <el-table v-loading="visitsLoading" :data="visits" size="small">
+          <el-table-column label="探视时间" width="140">
+            <template #default="{ row }">{{ dateTime(row.plannedAt) }}</template>
+          </el-table-column>
+          <el-table-column prop="note" label="备注" min-width="100">
+            <template #default="{ row }">{{ row.note || '—' }}</template>
+          </el-table-column>
+          <el-table-column label="状态" width="90">
+            <template #default="{ row }">
+              <el-tag :type="visitStatusType(row.status)" effect="light">
+                {{ visitStatusLabel(row.status) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="reviewNote" label="审批说明" min-width="100">
+            <template #default="{ row }">{{ row.reviewNote || '—' }}</template>
+          </el-table-column>
+          <el-table-column v-if="isAdmin" label="操作" width="120" fixed="right">
+            <template #default="{ row }">
+              <template v-if="row.status === 'PENDING'">
+                <el-button
+                  size="small"
+                  type="primary"
+                  :disabled="decideBusy === row.id"
+                  @click="decideVisit(row, true)"
+                >
+                  通过
+                </el-button>
+                <el-button
+                  size="small"
+                  type="danger"
+                  plain
+                  :disabled="decideBusy === row.id"
+                  @click="decideVisit(row, false)"
+                >
+                  驳回
+                </el-button>
+              </template>
+              <span v-else class="muted small">已办结</span>
+            </template>
+          </el-table-column>
+        </el-table>
+        <el-empty v-if="!visitsLoading && !visits.length" description="暂无探视预约" :image-size="72" />
+      </PanelCard>
+
+      <PanelCard title="专属动态">
+        <el-timeline v-if="detail?.timeline.length">
+          <el-timeline-item
+            v-for="(event, index) in detail.timeline"
+            :key="`${event.type}-${index}`"
+            :timestamp="dateTime(event.occurredAt)"
+          >
+            <div class="timeline-title">{{ event.label }}</div>
+            <div v-if="event.summary" class="muted small">{{ event.summary }}</div>
+          </el-timeline-item>
+        </el-timeline>
+        <el-empty v-else description="暂无动态" :image-size="72" />
       </PanelCard>
     </div>
 
@@ -184,6 +333,34 @@ onMounted(load)
         <el-button type="danger" :loading="terminating" @click="submitTerminate">确认终止</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="visitVisible" title="预约探视" width="420px">
+      <el-form label-position="top">
+        <el-form-item label="探视时间" required>
+          <el-date-picker
+            v-model="visitForm.plannedAt"
+            type="datetime"
+            placeholder="选择探视时间"
+            format="YYYY-MM-DD HH:mm"
+            class="full"
+          />
+        </el-form-item>
+        <el-form-item label="备注（同行人数、来意等）">
+          <el-input
+            v-model="visitForm.note"
+            type="textarea"
+            :rows="3"
+            maxlength="200"
+            show-word-limit
+            placeholder="选填"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="visitVisible = false">取消</el-button>
+        <el-button type="primary" :loading="visitBusy" @click="submitVisit">提交预约</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -201,5 +378,9 @@ onMounted(load)
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px dashed var(--line);
+}
+
+.timeline-title {
+  font-weight: 600;
 }
 </style>

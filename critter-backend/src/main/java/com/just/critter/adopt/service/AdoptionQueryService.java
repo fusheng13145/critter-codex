@@ -1,13 +1,21 @@
 package com.just.critter.adopt.service;
 
 import com.just.critter.adopt.domain.AdoptionStatus;
+import com.just.critter.adopt.domain.VisitStatus;
 import com.just.critter.adopt.repository.AdoptionRepository;
+import com.just.critter.adopt.repository.AdoptionVisitRepository;
 import com.just.critter.support.api.PageQuery;
 import com.just.critter.support.api.PageResult;
 import com.just.critter.support.exception.BusinessException;
 import com.just.critter.support.exception.ErrorCode;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -15,9 +23,11 @@ import java.util.Map;
 public class AdoptionQueryService {
 
     private final AdoptionRepository adoptions;
+    private final AdoptionVisitRepository visits;
 
-    public AdoptionQueryService(AdoptionRepository adoptions) {
+    public AdoptionQueryService(AdoptionRepository adoptions, AdoptionVisitRepository visits) {
         this.adoptions = adoptions;
+        this.visits = visits;
     }
 
     public PageResult<AdoptionSummary> list(String status, PageQuery query) {
@@ -33,6 +43,8 @@ public class AdoptionQueryService {
         if (!admin && record.userId() != requesterId) {
             throw new BusinessException(ErrorCode.NO_PERMISSION, Map.of("adoptionNo", adoptionNo));
         }
+        List<AdoptionPaymentRecord> payments = adoptions.findPayments(record.id());
+        List<AdoptionVisitRecord> visitRecords = visits.findByAdoption(record.id());
         return new AdoptionDetail(
                 record.adoptionNo(),
                 record.userId(),
@@ -50,7 +62,8 @@ public class AdoptionQueryService {
                 record.certificateNo(),
                 record.payDeadline(),
                 record.createdAt(),
-                adoptions.findPayments(record.id()));
+                payments,
+                buildTimeline(record, payments, visitRecords));
     }
 
     public CertificateView certificate(String adoptionNo, long requesterId, boolean admin) {
@@ -103,6 +116,57 @@ public class AdoptionQueryService {
         } catch (IllegalArgumentException ex) {
             throw new BusinessException(ErrorCode.ENUM_INVALID, Map.of("field", "status"));
         }
+    }
+
+    private List<AdoptionTimelineEvent> buildTimeline(AdoptionDetailRecord record,
+                                                      List<AdoptionPaymentRecord> payments,
+                                                      List<AdoptionVisitRecord> visits) {
+        List<AdoptionTimelineEvent> events = new ArrayList<>();
+        if (record.createdAt() != null) {
+            events.add(new AdoptionTimelineEvent("RELATION_CREATED", "认养关系建立",
+                    record.createdAt(), "认养方案：" + safe(record.planName())));
+        }
+        if (record.certificateNo() != null) {
+            LocalDateTime certifiedAt = record.payDeadline() != null
+                    ? record.payDeadline() : record.createdAt();
+            events.add(new AdoptionTimelineEvent("CERTIFIED", "电子证书已生成",
+                    certifiedAt, "认养证书编号：" + record.certificateNo()));
+        }
+        for (AdoptionPaymentRecord payment : payments) {
+            LocalDateTime at = payment.verifiedAt() != null ? payment.verifiedAt() : payment.paidAt();
+            events.add(new AdoptionTimelineEvent("PAYMENT", "缴费入账", at,
+                    "¥" + toYuan(payment.paidAmount()) + " · " + safe(payment.note())));
+        }
+        for (AdoptionVisitRecord visit : visits) {
+            String planned = visit.plannedAt() == null ? "待定" : visit.plannedAt().toLocalDate().toString();
+            events.add(new AdoptionTimelineEvent("VISIT", "探视预约", visit.createdAt(),
+                    "计划探视：" + planned + " · " + visitStatusLabel(visit.status())));
+        }
+        events.sort(Comparator.comparing(AdoptionTimelineEvent::occurredAt,
+                Comparator.nullsLast(Comparator.reverseOrder())));
+        return events;
+    }
+
+    private String toYuan(int cents) {
+        return BigDecimal.valueOf(cents)
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
+                .toPlainString();
+    }
+
+    private String visitStatusLabel(VisitStatus status) {
+        if (status == null) {
+            return "待审核";
+        }
+        return switch (status) {
+            case PENDING -> "待审核";
+            case APPROVED -> "已通过";
+            case REJECTED -> "已驳回";
+            case COMPLETED -> "已完成";
+        };
+    }
+
+    private String safe(String value) {
+        return value == null ? "" : value;
     }
 
     private String mask(String contact) {

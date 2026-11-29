@@ -22,7 +22,7 @@ public class AdoptionPaymentController {
     }
 
     @PutMapping("/{no}/payment")
-    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<AdoptionPaymentResult> pay(@PathVariable String no,
                                              @RequestBody AdoptionPaymentRequest request) {
         return Result.ok(service.pay(no, request.toCommand(), AuthContext.require().id()));

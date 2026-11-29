@@ -6,7 +6,9 @@ import * as adoptionsApi from '@/api/adoptions'
 import { BizError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import PageHero from '@/components/PageHero.vue'
+import SectionTabs from '@/components/SectionTabs.vue'
 import PanelCard from '@/components/PanelCard.vue'
+import { ADOPT_TABS } from '@/constants/navigation'
 import type { AdoptionPlan, AdoptionPlanPayload } from '@/api/types'
 import { money, periodLabel } from '@/utils/format'
 
@@ -114,7 +116,7 @@ async function toggle(plan: AdoptionPlan): Promise<void> {
 }
 
 onMounted(() => {
-  if (!auth.isAdmin) {
+  if (!auth.isAnimalAdmin) {
     ElMessage.warning('仅管理员可配置认养方案')
     router.replace({ name: 'adopt' })
     return
@@ -126,10 +128,11 @@ onMounted(() => {
 <template>
   <PageHero title="认养方案配置">
     <template #actions>
-      <button class="btn ghost" type="button" @click="router.push({ name: 'adopt' })">返回认养专区</button>
       <button class="btn" type="button" @click="openCreate">新增方案</button>
     </template>
   </PageHero>
+
+  <SectionTabs :items="ADOPT_TABS" />
 
   <PanelCard title="方案列表">
     <div v-if="loading" class="muted">加载中…</div>

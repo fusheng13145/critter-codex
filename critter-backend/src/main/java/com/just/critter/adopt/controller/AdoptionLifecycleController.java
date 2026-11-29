@@ -21,7 +21,7 @@ public class AdoptionLifecycleController {
     }
 
     @PutMapping("/{no}/terminate")
-    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<TerminatedAdoption> terminate(@PathVariable String no,
                                                 @RequestBody AdoptionTerminateRequest request) {
         return Result.ok(service.terminate(no, request.reason()));

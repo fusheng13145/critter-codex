@@ -27,6 +27,13 @@ public interface AdoptionMapper extends BaseMapper<AdoptionEntity> {
     String findActiveAdoptionNo(@Param("animalId") long animalId);
 
     @Select("""
+            SELECT user_id
+            FROM adoption
+            WHERE animal_id = #{animalId} AND status = 'ACTIVE'
+            """)
+    List<Long> findActiveOwnerUserIds(@Param("animalId") long animalId);
+
+    @Select("""
             SELECT COUNT(*)
             FROM adoption
             WHERE user_id = #{userId} AND status = 'ACTIVE'

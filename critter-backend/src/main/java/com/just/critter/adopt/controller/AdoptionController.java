@@ -5,7 +5,10 @@ import com.just.critter.adopt.service.AdoptionAuditService;
 import com.just.critter.adopt.service.AuditedAdoption;
 import com.just.critter.adopt.service.CreatedAdoption;
 import com.just.critter.support.api.Result;
+import com.just.critter.support.exception.BusinessException;
+import com.just.critter.support.exception.ErrorCode;
 import com.just.critter.support.security.AuthContext;
+import com.just.critter.support.security.CurrentUser;
 import com.just.critter.support.security.RequireRoles;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,16 +35,29 @@ public class AdoptionController {
     }
 
     @PostMapping
+    @RequireRoles({"ADOPTER", "VOLUNTEER"})
     public Result<CreatedAdoption> create(@Valid @RequestBody CreateAdoptionRequest request) {
-        long userId = AuthContext.require().id();
-        return Result.ok(applicationService.create(request.toCommand(), userId));
+        CurrentUser user = requireApplicant();
+        return Result.ok(applicationService.create(request.toCommand(), user.id()));
     }
 
     @PutMapping("/{no}/audit")
-    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<AuditedAdoption> audit(@PathVariable String no,
                                          @Valid @RequestBody AdoptionAuditRequest request) {
         long auditorId = AuthContext.require().id();
         return Result.ok(auditService.audit(no, request.toCommand(), auditorId));
+    }
+
+    /**
+     * 认养申请是叠加身份能力，不是登录即可：仅 STUDENT 的账号必须先申请 ADOPTER / VOLUNTEER。
+     * 拦截器注解与这里的显式校验双保险，避免测试切片或后续改路由时漏掉鉴权。
+     */
+    private CurrentUser requireApplicant() {
+        CurrentUser user = AuthContext.require();
+        if (!user.hasRole("ADOPTER") && !user.hasRole("VOLUNTEER")) {
+            throw new BusinessException(ErrorCode.ROLE_MISMATCH);
+        }
+        return user;
     }
 }
