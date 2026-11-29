@@ -23,6 +23,9 @@ public class SysDict {
 
     private String dictLabel;
 
+    /** 适用动物类别 CAT/DOG/OTHER；NULL 表示通用，各类别均可使用。 */
+    private String category;
+
     private Integer sortNo;
 
     private Boolean enabled;

@@ -27,6 +27,8 @@ public class SysUser {
 
     private String dept;
 
+    private String school;
+
     /** AES/GCM 密文，禁止直接回前端 */
     private String phone;
 
