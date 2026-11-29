@@ -3,9 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import * as archiveApi from '@/api/archive'
 import { BizError } from '@/api/http'
-import AuthImage from '@/components/AuthImage.vue'
-import { defaultCover } from '@/utils/animalCover'
-import { categoryLabel, fileIdFromUrl, genderLabel, animalStatusLabel } from '@/utils/domain'
+import AnimalCover from '@/components/AnimalCover.vue'
+import { categoryLabel, genderLabel, animalStatusLabel } from '@/utils/domain'
 import { colorLabel, ensureAnimalColors } from '@/utils/animalColors'
 import { dateOnly } from '@/utils/format'
 import type { AnimalDetail } from '@/api/types'
@@ -57,12 +56,7 @@ onMounted(() => {
       <div v-else-if="errorText" class="public-state error">{{ errorText }}</div>
       <article v-else-if="animal" class="public-card">
         <div class="public-cover">
-          <AuthImage
-            :file-id="fileIdFromUrl(animal.coverUrl)"
-            :alt="animal.name ?? animal.code"
-            :fallback-src="defaultCover(animal.category, animal.color, animal.code)"
-            fit="cover"
-          />
+          <AnimalCover :cover-url="animal.coverUrl" :category="animal.category" :color="animal.color" :code="animal.code" :alt="animal.name ?? animal.code" fit="cover" />
         </div>
         <div class="public-body">
           <div v-if="code !== animal.code" class="public-notice">
