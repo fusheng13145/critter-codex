@@ -5,6 +5,7 @@ import com.just.critter.domain.model.CommentEntity;
 import com.just.critter.domain.model.CommentRow;
 import com.just.critter.domain.model.FollowEntity;
 import com.just.critter.domain.model.FollowRow;
+import com.just.critter.domain.model.FollowSummaryRow;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
@@ -162,4 +163,35 @@ public interface InteractionMapper extends BaseMapper<CommentEntity> {
             WHERE id = #{followId} AND user_id = #{userId}
             """)
     int deleteFollow(@Param("followId") long followId, @Param("userId") long userId);
+
+    @Select("""
+            SELECT COUNT(*)
+            FROM follow
+            WHERE user_id = #{userId}
+            """)
+    long countFollows(@Param("userId") long userId);
+
+    @Select("""
+            SELECT f.id,
+                   f.biz_type AS bizType,
+                   f.biz_id AS bizId,
+                   COALESCE(a.name, a.code, p.name, p.project_no, f.biz_id) AS targetName,
+                   f.created_at AS createdAt
+            FROM follow f
+            LEFT JOIN animal a ON f.biz_type = 'ANIMAL' AND a.code = f.biz_id AND a.deleted = 0
+            LEFT JOIN project p ON f.biz_type = 'PROJECT' AND p.deleted = 0
+                AND (p.project_no = f.biz_id OR CAST(p.id AS CHAR) = f.biz_id)
+            WHERE f.user_id = #{userId}
+            ORDER BY f.created_at DESC, f.id DESC
+            LIMIT #{size} OFFSET #{offset}
+            """)
+    List<FollowSummaryRow> listFollows(@Param("userId") long userId,
+                                       @Param("offset") long offset, @Param("size") int size);
+
+    @Select("""
+            SELECT user_id
+            FROM follow
+            WHERE biz_type = #{bizType} AND biz_id = #{bizId}
+            """)
+    List<Long> findFollowerIds(@Param("bizType") String bizType, @Param("bizId") String bizId);
 }

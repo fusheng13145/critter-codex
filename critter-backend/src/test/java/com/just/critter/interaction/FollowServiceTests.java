@@ -5,8 +5,12 @@ import com.just.critter.interaction.service.FollowCommand;
 import com.just.critter.interaction.service.FollowRecord;
 import com.just.critter.interaction.service.FollowRemoval;
 import com.just.critter.interaction.service.FollowService;
+import com.just.critter.interaction.service.FollowSummaryRecord;
+import com.just.critter.interaction.service.FollowSummaryView;
 import com.just.critter.interaction.service.FollowView;
 import com.just.critter.interaction.service.FollowWrite;
+import com.just.critter.support.api.PageQuery;
+import com.just.critter.support.api.PageResult;
 import com.just.critter.support.exception.BusinessException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -17,11 +21,14 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -116,5 +123,36 @@ class FollowServiceTests {
         assertThatThrownBy(() -> service.unfollow(12L, USER_ID))
                 .isInstanceOfSatisfying(BusinessException.class,
                         ex -> assertThat(ex.getCode()).isEqualTo(30410));
+    }
+
+    @Test
+    @DisplayName("我的关注列表：带目标摘要并按分页返回")
+    void listsMineWithSummary() {
+        LocalDateTime createdAt = LocalDateTime.of(2026, 11, 21, 14, 0);
+        when(repository.countFollows(USER_ID)).thenReturn(2L);
+        when(repository.listFollows(eq(USER_ID), eq(0L), eq(20))).thenReturn(List.of(
+                new FollowSummaryRecord(12L, "ANIMAL", "CAT-2026-031", "橘白", createdAt),
+                new FollowSummaryRecord(13L, "PROJECT", "PRJ-2026-001", "猫屋修缮", createdAt)));
+
+        PageResult<FollowSummaryView> result = service.listMine(USER_ID, new PageQuery(1, 20));
+
+        assertThat(result.getPage().getTotal()).isEqualTo(2);
+        assertThat(result.getList()).hasSize(2);
+        FollowSummaryView first = result.getList().get(0);
+        assertThat(first.followId()).isEqualTo(12L);
+        assertThat(first.bizType()).isEqualTo("ANIMAL");
+        assertThat(first.targetName()).isEqualTo("橘白");
+    }
+
+    @Test
+    @DisplayName("我的关注列表：无关注返回空页，不查明细")
+    void listsMineEmpty() {
+        when(repository.countFollows(USER_ID)).thenReturn(0L);
+
+        PageResult<FollowSummaryView> result = service.listMine(USER_ID, new PageQuery(1, 20));
+
+        assertThat(result.getPage().getTotal()).isZero();
+        assertThat(result.getList()).isEmpty();
+        verify(repository, never()).listFollows(anyLong(), anyLong(), anyInt());
     }
 }

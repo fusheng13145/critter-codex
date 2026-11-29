@@ -36,7 +36,7 @@ const replyPublic = ref(true)
 const replyBusy = ref(false)
 
 const loggedIn = computed(() => auth.isLoggedIn)
-const canReply = computed(() => auth.isAdmin)
+const canReply = computed(() => auth.isAnimalAdmin)
 
 async function load(): Promise<void> {
   loading.value = true

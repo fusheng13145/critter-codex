@@ -4,6 +4,7 @@ import type {
   CommentReplyPayload,
   CommentView,
   FollowRemoval,
+  FollowSummaryView,
   FollowView,
   InteractionBizType,
   PageData,
@@ -32,6 +33,10 @@ export function replyComment(commentId: number, payload: CommentReplyPayload): P
 
 export function followTarget(bizType: InteractionBizType, bizId: string): Promise<FollowView> {
   return post<FollowView>('/follows', { bizType, bizId })
+}
+
+export function fetchMyFollows(params: { page?: number; size?: number }): Promise<PageData<FollowSummaryView>> {
+  return get<PageData<FollowSummaryView>>('/follows', params)
 }
 
 export function unfollowTarget(followId: number): Promise<FollowRemoval> {

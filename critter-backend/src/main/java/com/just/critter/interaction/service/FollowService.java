@@ -1,6 +1,8 @@
 package com.just.critter.interaction.service;
 
 import com.just.critter.interaction.repository.InteractionRepository;
+import com.just.critter.support.api.PageQuery;
+import com.just.critter.support.api.PageResult;
 import com.just.critter.support.exception.BusinessException;
 import com.just.critter.support.exception.ErrorCode;
 import org.springframework.stereotype.Service;
@@ -8,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -53,6 +56,21 @@ public class FollowService {
             throw new BusinessException(ErrorCode.RECORD_NOT_FOUND);
         }
         return new FollowRemoval(followId, true);
+    }
+
+    /** 我的关注列表（GET /follows），按关注时间倒序。 */
+    public PageResult<FollowSummaryView> listMine(long userId, PageQuery query) {
+        PageQuery safe = query.normalized();
+        long total = repository.countFollows(userId);
+        if (total == 0) {
+            return PageResult.of(List.of(), safe.getPage(), safe.getSize(), 0);
+        }
+        List<FollowSummaryView> list = repository.listFollows(userId, safe.offset(), safe.getSize())
+                .stream()
+                .map(r -> new FollowSummaryView(r.id(), r.bizType(), r.bizId(), r.targetName(),
+                        r.createdAt()))
+                .toList();
+        return PageResult.of(list, safe.getPage(), safe.getSize(), total);
     }
 
     private void requireTarget(String bizType, String bizId) {
