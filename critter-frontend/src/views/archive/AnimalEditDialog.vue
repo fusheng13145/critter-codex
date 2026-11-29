@@ -3,8 +3,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as archiveApi from '@/api/archive'
 import { BizError } from '@/api/http'
-import { fetchDicts } from '@/api/dict'
 import { ANIMAL_GENDER_OPTIONS, type SelectOption } from '@/utils/domain'
+import { colorLabel, colorOptionsByCategory, ensureAnimalColors } from '@/utils/animalColors'
 import type { AnimalDetail, PointView } from '@/api/types'
 
 /** 编辑档案：每次保存必须填变更原因，后端会写字段级 change_log。 */
@@ -30,7 +30,11 @@ const form = reactive({
   reason: '',
 })
 
-const colors = ref<SelectOption[]>([])
+const dictReady = ref(false)
+const colors = computed<SelectOption[]>(() => {
+  void dictReady.value
+  return colorOptionsByCategory(props.animal?.category)
+})
 const submitting = ref(false)
 const errors = reactive<Record<string, string>>({})
 /** 详情接口当前可能不返回 internalNote；记录打开时的原值，未改动就不回传，避免误清空。 */
@@ -39,21 +43,14 @@ let initialInternalNote = ''
 const colorChoices = computed(() => {
   const list = [...colors.value]
   if (form.color && !list.some((item) => item.value === form.color)) {
-    list.unshift({ value: form.color, label: form.color })
+    list.unshift({ value: form.color, label: colorLabel(form.color) })
   }
   return list
 })
 
 async function loadColors(): Promise<void> {
-  try {
-    const bundle = await fetchDicts(['ANIMAL_COLOR'])
-    colors.value = (bundle.dicts.ANIMAL_COLOR ?? []).map((item) => ({
-      value: item.label,
-      label: item.label,
-    }))
-  } catch {
-    colors.value = []
-  }
+  await ensureAnimalColors()
+  dictReady.value = true
 }
 
 watch(

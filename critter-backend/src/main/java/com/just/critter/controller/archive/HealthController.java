@@ -35,7 +35,7 @@ public class HealthController {
     }
 
     @PostMapping
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<CreatedHealthRecord> create(@PathVariable String code,
                                               @RequestBody CreateHealthRecordRequest request) {
         return Result.ok(service.create(code, request.toCommand(), AuthContext.require().id()));

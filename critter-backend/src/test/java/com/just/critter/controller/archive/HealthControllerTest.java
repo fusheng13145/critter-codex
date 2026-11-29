@@ -97,7 +97,7 @@ class HealthControllerTest {
     void list_returns_records_and_reminder() throws Exception {
         HealthRecordView view = new HealthRecordView(1L, HealthType.VACCINE, "疫苗",
                 OffsetDateTime.parse("2026-11-20T09:00:00+08:00"), "狂犬疫苗",
-                LocalDate.of(2026, 11, 24), true, 3, 1001L,
+                LocalDate.of(2026, 11, 24), true, false, 3, 1001L,
                 OffsetDateTime.parse("2026-11-20T09:00:00+08:00"));
         when(healthService.list("CAT-2026-001")).thenReturn(List.of(view));
 

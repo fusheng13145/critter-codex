@@ -6,6 +6,7 @@ package com.just.critter.domain.enums;
 public enum HealthType implements Labeled {
     VACCINE,
     DEWORM,
+    MEDICATION,
     WEIGHT,
     HISTORY;
 
@@ -14,6 +15,7 @@ public enum HealthType implements Labeled {
         return switch (this) {
             case VACCINE -> "疫苗";
             case DEWORM -> "驱虫";
+            case MEDICATION -> "用药";
             case WEIGHT -> "体重";
             case HISTORY -> "病史";
         };

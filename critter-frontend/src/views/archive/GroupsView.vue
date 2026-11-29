@@ -6,6 +6,7 @@ import { BizError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import PageHero from '@/components/PageHero.vue'
 import SectionTabs from '@/components/SectionTabs.vue'
+import { ARCHIVE_TABS } from '@/constants/navigation'
 import PageState from '@/components/PageState.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import GroupCreateDialog from '@/views/archive/GroupCreateDialog.vue'
@@ -115,7 +116,7 @@ async function loadAssignGroups(): Promise<void> {
 }
 
 async function loadPending(): Promise<void> {
-  if (!auth.isAdmin) {
+  if (!auth.isAnimalAdmin) {
     pendingSightings.value = []
     return
   }
@@ -230,20 +231,12 @@ onMounted(() => {
     >
       <template #actions>
         <button class="btn ghost" type="button" :disabled="loading" @click="load">刷新</button>
-        <button v-if="auth.isAdmin" class="btn ghost" type="button" @click="unassignedVisible = true">登记待归属目击</button>
-        <button v-if="auth.isAdmin" class="btn" type="button" @click="createVisible = true">新建群体</button>
+        <button v-if="auth.isAnimalAdmin" class="btn ghost" type="button" @click="unassignedVisible = true">登记待归属目击</button>
+        <button v-if="auth.isAnimalAdmin" class="btn" type="button" @click="createVisible = true">新建群体</button>
       </template>
     </PageHero>
 
-    <SectionTabs
-      :items="[
-        { label: '个体档案', path: '/animals', matchPrefix: true },
-        { label: '群体档案', path: '/groups' },
-        { label: '物种名录', path: '/species' },
-        { label: '点位维护', path: '/points' },
-        { label: '巡查记录', path: '/patrols' },
-      ]"
-    />
+    <SectionTabs :items="ARCHIVE_TABS" />
 
     <div class="toolbar">
       <input
@@ -266,7 +259,7 @@ onMounted(() => {
         <option :value="null">全部点位</option>
         <option v-for="point in points" :key="point.id" :value="point.id">{{ point.name }}</option>
       </select>
-      <button class="btn sm" type="button" @click="search">筛选</button>
+      <button class="btn sm" type="button" @click="search">查询</button>
       <button class="btn sm ghost" type="button" @click="reset">重置</button>
       <span class="muted result-count">共 {{ pageData.page.total }} 个群体</span>
     </div>
@@ -331,7 +324,7 @@ onMounted(() => {
     </PageState>
 
     <PanelCard
-      v-if="auth.isAdmin"
+      v-if="auth.isAnimalAdmin"
       title="待归属目击"
       style="margin-top: 16px"
     >
@@ -421,25 +414,25 @@ onMounted(() => {
             <div class="drawer-actions">
               <StatusTag :code="detail.status" :label="groupStatusLabel(detail.status, detail.statusLabel)" />
               <button
-                v-if="auth.isAdmin && detail.status !== 'GONE'"
+                v-if="auth.isAnimalAdmin && detail.status !== 'GONE'"
                 class="btn sm ghost"
                 type="button"
                 @click="editVisible = true"
               >编辑</button>
               <button
-                v-if="auth.isAdmin && detail.status !== 'GONE'"
+                v-if="auth.isAnimalAdmin && detail.status !== 'GONE'"
                 class="btn sm"
                 type="button"
                 @click="sightingVisible = true"
               >登记目击</button>
               <button
-                v-if="auth.isAdmin && detail.status !== 'GONE'"
+                v-if="auth.isAnimalAdmin && detail.status !== 'GONE'"
                 class="btn sm ghost"
                 type="button"
                 @click="mergeVisible = true"
               >合并</button>
               <button
-                v-if="auth.isAdmin && detail.status !== 'GONE'"
+                v-if="auth.isAnimalAdmin && detail.status !== 'GONE'"
                 class="btn sm ghost"
                 type="button"
                 @click="splitVisible = true"

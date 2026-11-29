@@ -61,33 +61,33 @@ public class BiodiversityController {
     }
 
     @DeleteMapping("/points/{id}")
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<Void> deletePoint(@PathVariable Long id) {
         adminService.deletePoint(id, AuthContext.require().id());
         return Result.ok();
     }
 
     @PostMapping("/points")
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<PointView> createPoint(@RequestBody SavePointRequest request) {
         return Result.ok(adminService.createPoint(request.toCommand(), AuthContext.require().id()));
     }
 
     @PutMapping("/points/{id}")
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<PointView> updatePoint(@PathVariable Long id,
                                          @RequestBody SavePointRequest request) {
         return Result.ok(adminService.updatePoint(id, request.toCommand(), AuthContext.require().id()));
     }
 
     @PostMapping("/species")
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<SpeciesView> createSpecies(@RequestBody SaveSpeciesRequest request) {
         return Result.ok(adminService.createSpecies(request.toCommand(), AuthContext.require().id()));
     }
 
     @PutMapping("/species/{id}")
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<SpeciesView> updateSpecies(@PathVariable Long id,
                                              @RequestBody SaveSpeciesRequest request) {
         return Result.ok(adminService.updateSpecies(id, request.toCommand(), AuthContext.require().id()));
@@ -112,7 +112,7 @@ public class BiodiversityController {
     }
 
     @PostMapping("/occurrences")
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<CreatedOccurrence> createOccurrence(@RequestBody CreateOccurrenceRequest request) {
         return Result.ok(service.createOccurrence(request.toCommand(), AuthContext.require().id()));
     }

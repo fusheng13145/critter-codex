@@ -6,6 +6,7 @@ import { BizError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import PageHero from '@/components/PageHero.vue'
 import SectionTabs from '@/components/SectionTabs.vue'
+import { ARCHIVE_TABS } from '@/constants/navigation'
 import PageState from '@/components/PageState.vue'
 import PanelCard from '@/components/PanelCard.vue'
 import type { PointAdminView } from '@/api/types'
@@ -107,8 +108,32 @@ async function remove(point: PointAdminView): Promise<void> {
   }
 }
 
-function toggleEnabled(point: PointAdminView): void {
-  openEdit(point)
+async function toggleEnabled(point: PointAdminView): Promise<void> {
+  if (point.enabled) {
+    try {
+      await ElMessageBox.confirm(
+        `停用点位「${point.name}」后，新建档案/巡查/上报将不能再选择该点位，已有记录不受影响。确认停用？`,
+        '停用点位',
+        { confirmButtonText: '确认停用', cancelButtonText: '取消', type: 'warning' },
+      )
+    } catch {
+      return
+    }
+  }
+  try {
+    await archiveApi.updatePoint(point.id, {
+      pointName: point.name,
+      area: point.area,
+      x: point.x,
+      y: point.y,
+      enabled: !point.enabled,
+      note: point.note,
+    })
+    ElMessage.success(point.enabled ? '点位已停用' : '点位已启用')
+    await load()
+  } catch (error) {
+    ElMessage.error(error instanceof BizError ? error.message : '操作失败')
+  }
 }
 
 onMounted(load)
@@ -121,21 +146,13 @@ onMounted(load)
     >
       <template #actions>
         <button class="btn ghost" type="button" :disabled="loading" @click="load">刷新</button>
-        <button v-if="auth.isAdmin" class="btn" type="button" @click="openEdit()">新增点位</button>
+        <button v-if="auth.isAnimalAdmin" class="btn" type="button" @click="openEdit()">新增点位</button>
       </template>
     </PageHero>
 
-    <SectionTabs
-      :items="[
-        { label: '个体档案', path: '/animals', matchPrefix: true },
-        { label: '群体档案', path: '/groups' },
-        { label: '物种名录', path: '/species' },
-        { label: '点位维护', path: '/points' },
-        { label: '巡查记录', path: '/patrols' },
-      ]"
-    />
+    <SectionTabs :items="ARCHIVE_TABS" />
 
-    <div v-if="!auth.isAdmin" class="notice" style="margin-bottom: 16px">
+    <div v-if="!auth.isAnimalAdmin" class="notice" style="margin-bottom: 16px">
       需管理员权限
     </div>
 

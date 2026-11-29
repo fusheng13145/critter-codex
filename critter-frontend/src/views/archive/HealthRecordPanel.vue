@@ -97,17 +97,19 @@ watch(() => props.code, load, { immediate: true })
       :empty="!records.length"
     >
       <ul class="list">
-        <li v-for="record in records" :key="record.id">
-          <span class="dot" :class="{ gray: !record.reminderDue }" />
+        <li v-for="record in records" :key="record.id" :class="{ overdue: record.overdue }">
+          <span class="dot" :class="{ gray: !record.reminderDue && !record.overdue }" />
           <span class="grow">
             <b>{{ record.typeLabel || healthTypeLabel(record.type) }}</b>
             <span class="record-result">{{ record.result }}</span>
             <span v-if="record.nextDate" class="muted record-next">
               下次 {{ dateOnly(record.nextDate) }}
-              <span v-if="record.daysUntilNext !== null" class="muted">（{{ record.daysUntilNext }} 天）</span>
+              <span v-if="record.overdue" class="danger-text">（已逾期）</span>
+              <span v-else-if="record.daysUntilNext !== null" class="muted">（{{ record.daysUntilNext }} 天）</span>
             </span>
           </span>
-          <span v-if="record.reminderDue" class="tag warn">临期</span>
+          <span v-if="record.overdue" class="tag danger">逾期</span>
+          <span v-else-if="record.reminderDue" class="tag warn">临期</span>
           <span class="time">{{ dateTime(record.recordedAt) }}</span>
         </li>
       </ul>
@@ -172,5 +174,13 @@ watch(() => props.code, load, { immediate: true })
 .field label b {
   color: var(--danger);
   font-weight: 500;
+}
+
+.danger-text {
+  color: var(--danger);
+}
+
+li.overdue .grow b {
+  color: var(--danger);
 }
 </style>

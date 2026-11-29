@@ -1,15 +1,11 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as archiveApi from '@/api/archive'
 import { BizError } from '@/api/http'
-import { fetchDicts } from '@/api/dict'
 import PhotoUploader from '@/components/PhotoUploader.vue'
-import {
-  ANIMAL_CATEGORY_OPTIONS,
-  ANIMAL_GENDER_OPTIONS,
-  type SelectOption,
-} from '@/utils/domain'
+import { ANIMAL_CATEGORY_OPTIONS, ANIMAL_GENDER_OPTIONS, type SelectOption } from '@/utils/domain'
+import { colorOptionsByCategory, ensureAnimalColors } from '@/utils/animalColors'
 import type { PointView } from '@/api/types'
 
 /** 建档只负责表单与契约校验；编号由服务端生成，前端不出现 code 输入。 */
@@ -34,7 +30,11 @@ const form = reactive({
   healthNote: '',
 })
 
-const colors = ref<SelectOption[]>([])
+const dictReady = ref(false)
+const colors = computed<SelectOption[]>(() => {
+  void dictReady.value
+  return colorOptionsByCategory(form.category)
+})
 const submitting = ref(false)
 const errors = reactive<Record<string, string>>({})
 let errorsFromServer: { field: string; reason: string }[] = []
@@ -42,7 +42,7 @@ let errorsFromServer: { field: string; reason: string }[] = []
 function reset(): void {
   form.category = 'CAT'
   form.gender = 'UNKNOWN'
-  form.color = colors.value[0]?.value ?? ''
+  form.color = ''
   form.estimatedAge = null
   form.features = ''
   form.pointId = null
@@ -53,17 +53,22 @@ function reset(): void {
 }
 
 async function loadColors(): Promise<void> {
-  try {
-    const bundle = await fetchDicts(['ANIMAL_COLOR'])
-    colors.value = (bundle.dicts.ANIMAL_COLOR ?? []).map((item) => ({
-      value: item.label,
-      label: item.label,
-    }))
-    if (!form.color) form.color = colors.value[0]?.value ?? ''
-  } catch {
-    colors.value = []
+  await ensureAnimalColors()
+  dictReady.value = true
+  if (!colors.value.some((item) => item.value === form.color)) {
+    form.color = colors.value[0]?.value ?? ''
   }
 }
+
+// 类别切换后，已选毛色若不属于新类别，重置为该组第一项。
+watch(
+  () => form.category,
+  () => {
+    if (!colors.value.some((item) => item.value === form.color)) {
+      form.color = colors.value[0]?.value ?? ''
+    }
+  },
+)
 
 watch(
   () => props.modelValue,
@@ -155,7 +160,7 @@ async function submit(): Promise<void> {
       <div class="field">
         <label>毛色 <b>*</b></label>
         <select v-model="form.color" class="select" :class="{ invalid: errors.color }">
-          <option value="" disabled>请选择字典毛色</option>
+          <option value="" disabled>请选择毛色</option>
           <option v-for="item in colors" :key="item.value" :value="item.value">
             {{ item.label }}
           </option>

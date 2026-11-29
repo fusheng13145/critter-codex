@@ -106,7 +106,7 @@ class AnimalControllerTest {
     void search_returns_page_envelope() throws Exception {
         AnimalSummary row = new AnimalSummary("CAT-2026-031", AnimalCategory.CAT, "三花", "FEMALE",
                 "三花", 2, new PointRef(7L, "东区宿舍七号楼"), AnimalStatus.TREATING,
-                false, false, "/api/v1/files/F2026112100013",
+                false, false, "测试识别特征", "/api/v1/files/F2026112100013",
                 OffsetDateTime.parse("2026-11-20T18:22:00+08:00"));
         when(animalService.search(any(), any())).thenReturn(PageResult.of(List.of(row), 1, 20, 137));
 

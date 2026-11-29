@@ -20,8 +20,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 疫苗到期前三天提醒。每天扫描一次 VACCINE 记录，把 next_date 在 [今天, 今天+3]
- * 的记录投递到录入人的站内消息；message.biz_id 用健康记录 id 做幂等去重。
+ * 疫苗/用药到期前三天提醒。每天扫描一次 VACCINE、MEDICATION 记录，把 next_date 在
+ * [今天, 今天+3] 的记录投递到录入人的站内消息；message.biz_id 用健康记录 id 做幂等去重。
  *
  * <p>这是 T1.4 从"只回 reminderDue 角标"补到"真正发消息"的收尾。</p>
  */
@@ -53,7 +53,7 @@ public class HealthReminderJob {
         LocalDate today = LocalDate.now(clock);
         LocalDateTime now = LocalDateTime.now(clock).withNano(0);
         List<HealthRecord> candidates = healthRecords.selectList(new LambdaQueryWrapper<HealthRecord>()
-                .eq(HealthRecord::getType, HealthType.VACCINE)
+                .in(HealthRecord::getType, List.of(HealthType.VACCINE, HealthType.MEDICATION))
                 .ge(HealthRecord::getNextDate, today)
                 .le(HealthRecord::getNextDate, today.plusDays(REMIND_DAYS))
                 .orderByAsc(HealthRecord::getNextDate)
@@ -77,8 +77,8 @@ public class HealthReminderJob {
                 skipped++;
                 continue;
             }
-            String title = "疫苗提醒：" + animal.getCode() + " 的" + healthTypeLabel(record.getType())
-                    + "将于 " + record.getNextDate() + " 到期";
+            String title = healthTypeLabel(record.getType()) + "提醒：" + animal.getCode()
+                    + " 的" + healthTypeLabel(record.getType()) + "将于 " + record.getNextDate() + " 到期";
             if (title.length() > 100) {
                 title = title.substring(0, 99) + "…";
             }

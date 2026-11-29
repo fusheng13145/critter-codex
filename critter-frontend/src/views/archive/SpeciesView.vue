@@ -6,6 +6,7 @@ import { BizError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import PageHero from '@/components/PageHero.vue'
 import SectionTabs from '@/components/SectionTabs.vue'
+import { ARCHIVE_TABS } from '@/constants/navigation'
 import PageState from '@/components/PageState.vue'
 import PanelCard from '@/components/PanelCard.vue'
 import OccurrenceCreateDialog from '@/views/archive/OccurrenceCreateDialog.vue'
@@ -135,21 +136,13 @@ onMounted(() => {
       title="物种名录"
     >
       <template #actions>
-        <button class="btn ghost" type="button" :disabled="loading" @click="load">刷新名录</button>
-        <button v-if="auth.isAdmin" class="btn ghost" type="button" @click="openSpeciesEdit()">新增物种</button>
-        <button v-if="auth.isAdmin" class="btn" type="button" @click="openOccurrence()">登记出现记录</button>
+        <button class="btn ghost" type="button" :disabled="loading" @click="load">刷新</button>
+        <button v-if="auth.isAnimalAdmin" class="btn ghost" type="button" @click="openSpeciesEdit()">新增物种</button>
+        <button v-if="auth.isAnimalAdmin" class="btn" type="button" @click="openOccurrence()">登记出现记录</button>
       </template>
     </PageHero>
 
-    <SectionTabs
-      :items="[
-        { label: '个体档案', path: '/animals', matchPrefix: true },
-        { label: '群体档案', path: '/groups' },
-        { label: '物种名录', path: '/species' },
-        { label: '点位维护', path: '/points' },
-        { label: '巡查记录', path: '/patrols' },
-      ]"
-    />
+    <SectionTabs :items="ARCHIVE_TABS" />
 
     <div class="toolbar">
       <input
@@ -164,7 +157,7 @@ onMounted(() => {
           {{ item.label }}
         </option>
       </select>
-      <button class="btn sm" type="button" @click="load">检索</button>
+      <button class="btn sm" type="button" @click="load">查询</button>
       <button class="btn sm ghost" type="button" @click="reset">重置</button>
       <span class="muted result-count">共 {{ species.length }} 种</span>
     </div>
@@ -207,10 +200,10 @@ onMounted(() => {
         <div class="tag-row">
           <span class="tag gray">{{ selected.category }}</span>
           <span class="tag">{{ selected.protectionLevel }}</span>
-          <button v-if="auth.isAdmin" class="btn sm" type="button" @click="openOccurrence(selected)">
+          <button v-if="auth.isAnimalAdmin" class="btn sm" type="button" @click="openOccurrence(selected)">
             登记出现
           </button>
-          <button v-if="auth.isAdmin" class="btn sm ghost" type="button" @click="openSpeciesEdit(selected)">
+          <button v-if="auth.isAnimalAdmin" class="btn sm ghost" type="button" @click="openSpeciesEdit(selected)">
             编辑物种
           </button>
         </div>

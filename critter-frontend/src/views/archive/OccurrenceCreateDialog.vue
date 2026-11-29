@@ -50,6 +50,14 @@ watch(
   },
 )
 
+watch(
+  () => form.fileIds.length,
+  (count) => {
+    // 后端“至少上传 1 张照片”的提示在附件补传后应立即消失，避免用户重复点提交才成功。
+    if (count > 0 && errorText.value) errorText.value = ''
+  },
+)
+
 async function submit(): Promise<void> {
   errorText.value = ''
   if (!form.speciesId) return void (errorText.value = '请选择物种')

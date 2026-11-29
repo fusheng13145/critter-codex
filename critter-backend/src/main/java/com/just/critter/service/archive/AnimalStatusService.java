@@ -15,6 +15,10 @@ import com.just.critter.domain.statemachine.TransitionContext;
 import com.just.critter.mapper.AnimalMapper;
 import com.just.critter.mapper.AnimalStatusLogMapper;
 import com.just.critter.mapper.HealthRecordMapper;
+import com.just.critter.interaction.repository.InteractionRepository;
+import com.just.critter.adopt.repository.AdoptionRepository;
+import com.just.critter.message.repository.MessageRepository;
+import com.just.critter.message.service.MessageWrite;
 import com.just.critter.support.exception.BusinessException;
 import com.just.critter.support.exception.ErrorCode;
 import org.springframework.stereotype.Service;
@@ -37,13 +41,20 @@ public class AnimalStatusService {
     private final AnimalMapper animals;
     private final AnimalStatusLogMapper statusLogs;
     private final HealthRecordMapper healthRecords;
+    private final InteractionRepository follows;
+    private final AdoptionRepository adoptions;
+    private final MessageRepository messages;
     private final Clock clock;
 
     public AnimalStatusService(AnimalMapper animals, AnimalStatusLogMapper statusLogs,
-                               HealthRecordMapper healthRecords, Clock clock) {
+                               HealthRecordMapper healthRecords, InteractionRepository follows,
+                               AdoptionRepository adoptions, MessageRepository messages, Clock clock) {
         this.animals = animals;
         this.statusLogs = statusLogs;
         this.healthRecords = healthRecords;
+        this.follows = follows;
+        this.adoptions = adoptions;
+        this.messages = messages;
         this.clock = clock;
     }
 
@@ -89,8 +100,43 @@ public class AnimalStatusService {
         log.setCreatedBy(operatorId);
         statusLogs.insert(log);
 
+        notifyFollowers(animal, next, now);
+        notifyOwnerOnDecease(animal, next, now);
+
         return new AnimalStatusResult(animal.getCode(), next,
                 StateMachines.animal().allowedTargets(next), toOffset(now));
+    }
+
+    /** 关注该动物的用户收到状态变更提醒（FOLLOW_UPDATE）；通知为旁路，不阻断主事务。 */
+    private void notifyFollowers(Animal animal, AnimalStatus next, LocalDateTime now) {
+        List<Long> followerIds = follows.findFollowerIds("ANIMAL", animal.getCode());
+        if (followerIds.isEmpty()) {
+            return;
+        }
+        String title = "动物 " + animal.getCode() + " 状态更新：" + next.label();
+        for (Long receiverId : followerIds) {
+            messages.insert(new MessageWrite(receiverId, "FOLLOW_UPDATE", title,
+                    "ANIMAL", animal.getCode(), null, now));
+        }
+    }
+
+    /** 动物离世时通知生效认养人（ANIMAL_DECEASED）；旁路通知，不阻断主事务。 */
+    private void notifyOwnerOnDecease(Animal animal, AnimalStatus next, LocalDateTime now) {
+        if (next != AnimalStatus.DECEASED) {
+            return;
+        }
+        List<Long> ownerIds = adoptions.findActiveOwnerUserIds(animal.getId());
+        if (ownerIds.isEmpty()) {
+            return;
+        }
+        String title = "通知：" + animal.getCode() + "（" + animal.getName() + "）已离世";
+        if (title.length() > 128) {
+            title = title.substring(0, 127) + "…";
+        }
+        for (Long receiverId : ownerIds) {
+            messages.insert(new MessageWrite(receiverId, "ANIMAL_DECEASED", title,
+                    "ANIMAL", animal.getCode(), null, now));
+        }
     }
 
     public List<AnimalStatusLogView> history(String code) {

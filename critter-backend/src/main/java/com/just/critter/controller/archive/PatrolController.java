@@ -47,13 +47,13 @@ public class PatrolController {
     }
 
     @PostMapping
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<PatrolView> create(@RequestBody CreatePatrolRequest request) {
         return Result.ok(service.create(request.toCommand(), AuthContext.require().id()));
     }
 
     @PostMapping("/{id}/convert")
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<SightingView> convert(@PathVariable Long id,
                                         @RequestBody(required = false) ConvertPatrolRequest request) {
         return Result.ok(service.convert(id, request == null ? null : request.toCommand(),

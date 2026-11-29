@@ -58,7 +58,7 @@ public class AnimalController {
     }
 
     @PostMapping
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<CreatedAnimal> create(@RequestBody CreateAnimalRequest request) {
         return Result.ok(service.create(request.toCommand(), AuthContext.require().id()));
     }
@@ -83,7 +83,7 @@ public class AnimalController {
     }
 
     @PutMapping("/{code}")
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<AnimalDetail> update(@PathVariable String code,
                                        @RequestBody UpdateAnimalRequest request) {
         return Result.ok(service.update(code, request.toCommand(), AuthContext.require().id()));
@@ -109,7 +109,7 @@ public class AnimalController {
     }
 
     @PostMapping("/{code}/merge")
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<AnimalMergeResult> merge(@PathVariable String code,
                                           @RequestBody(required = false) MergeAnimalRequest request) {
         if (request == null) {

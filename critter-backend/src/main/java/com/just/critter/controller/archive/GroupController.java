@@ -43,7 +43,7 @@ public class GroupController {
     }
 
     @PostMapping("/groups")
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<CreatedGroup> create(@RequestBody CreateGroupRequest request) {
         return Result.ok(service.create(request.toCommand(), AuthContext.require().id()));
     }
@@ -72,34 +72,34 @@ public class GroupController {
     }
 
     @PutMapping("/groups/{code}")
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<GroupDetail> update(@PathVariable String code,
                                       @RequestBody UpdateGroupRequest request) {
         return Result.ok(service.update(code, request.toCommand(), AuthContext.require().id()));
     }
 
     @PostMapping("/groups/{code}/sightings")
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<CreatedSighting> recordSighting(@PathVariable String code,
                                                   @RequestBody CreateSightingRequest request) {
         return Result.ok(service.recordSighting(code, request.toCommand(), AuthContext.require().id()));
     }
 
     @PostMapping("/groups/merge")
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<GroupMergeResult> merge(@RequestBody GroupMergeRequest request) {
         return Result.ok(maintenance.merge(request.toCommand(), AuthContext.require().id()));
     }
 
     @PostMapping("/groups/{code}/split")
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<GroupSplitResult> split(@PathVariable String code,
                                           @RequestBody SplitGroupRequest request) {
         return Result.ok(maintenance.split(request.toCommand(code), AuthContext.require().id()));
     }
 
     @PostMapping("/sightings")
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<CreatedSighting> createUnassignedSighting(@RequestBody CreateSightingRequest request) {
         return Result.ok(service.recordUnassignedSighting(request.toCommand(), AuthContext.require().id()));
     }
@@ -114,7 +114,7 @@ public class GroupController {
     }
 
     @PutMapping("/sightings/{id}")
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<SightingView> assignSighting(@PathVariable Long id,
                                                @RequestBody UpdateSightingRequest request) {
         return Result.ok(maintenance.assignSighting(id, request.toCommand(), AuthContext.require().id()));
