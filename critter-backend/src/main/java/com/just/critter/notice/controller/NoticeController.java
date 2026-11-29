@@ -44,7 +44,7 @@ public class NoticeController {
         return Result.ok(notices.detail(id));
     }
 
-    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     @PostMapping
     public Result<NoticeView> publish(@RequestBody(required = false) NoticeCreateRequest request) {
         CurrentUser user = AuthContext.require();

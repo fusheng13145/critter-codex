@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -43,12 +44,24 @@ public class MessageQueryService {
 
     public MessageUnreadCount unread(long receiverId) {
         LocalDateTime since = LocalDateTime.now(clock).minusDays(RETENTION_DAYS);
+        long[] c = categoryCount(messages.countUnreadByType(receiverId, since));
+        return new MessageUnreadCount(c[0], c[1], c[2], c[3], c[4]);
+    }
+
+    /** 五类消息总条数：分类卡片显示“共 N 条”，与页头未读数分开。 */
+    public MessageCategoryCount totals(long receiverId) {
+        LocalDateTime since = LocalDateTime.now(clock).minusDays(RETENTION_DAYS);
+        long[] c = categoryCount(messages.countByType(receiverId, since));
+        return new MessageCategoryCount(c[0], c[1], c[2], c[3], c[4]);
+    }
+
+    private long[] categoryCount(List<MessageTypeCount> rows) {
         long adoptionExpiry = 0;
         long donationProgress = 0;
         long orderProgress = 0;
         long approvalResult = 0;
         long healthReminder = 0;
-        for (MessageTypeCount item : messages.countUnreadByType(receiverId, since)) {
+        for (MessageTypeCount item : rows) {
             if (MessageType.ADOPTION_EXPIRY.name().equals(item.type())) {
                 adoptionExpiry = item.count();
             } else if (MessageType.DONATION_PROGRESS.name().equals(item.type())) {
@@ -61,8 +74,7 @@ public class MessageQueryService {
                 healthReminder = item.count();
             }
         }
-        return new MessageUnreadCount(adoptionExpiry, donationProgress, orderProgress,
-                approvalResult, healthReminder);
+        return new long[] {adoptionExpiry, donationProgress, orderProgress, approvalResult, healthReminder};
     }
 
     private String normalizeType(String type) {

@@ -47,6 +47,13 @@ public class MyBatisMessageRepository implements MessageRepository {
     }
 
     @Override
+    public List<MessageTypeCount> countByType(long receiverId, LocalDateTime since) {
+        return mapper.countByType(receiverId, since).stream()
+                .map(row -> new MessageTypeCount(row.getType(), row.getCount() == null ? 0 : row.getCount()))
+                .toList();
+    }
+
+    @Override
     public Optional<Boolean> findReadFlag(long id, long receiverId) {
         return Optional.ofNullable(mapper.findReadFlag(id, receiverId)).map(flag -> flag == 1);
     }

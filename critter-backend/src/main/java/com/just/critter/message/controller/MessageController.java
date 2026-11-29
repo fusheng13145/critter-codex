@@ -1,5 +1,6 @@
 package com.just.critter.message.controller;
 
+import com.just.critter.message.service.MessageCategoryCount;
 import com.just.critter.message.service.MessageQueryService;
 import com.just.critter.message.service.MessageReadResult;
 import com.just.critter.message.service.MessageReadService;
@@ -43,6 +44,12 @@ public class MessageController {
     public Result<MessageUnreadCount> unread() {
         CurrentUser user = AuthContext.require();
         return Result.ok(queryService.unread(user.id()));
+    }
+
+    @GetMapping("/totals")
+    public Result<MessageCategoryCount> totals() {
+        CurrentUser user = AuthContext.require();
+        return Result.ok(queryService.totals(user.id()));
     }
 
     @PutMapping("/read")

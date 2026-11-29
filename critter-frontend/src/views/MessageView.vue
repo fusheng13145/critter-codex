@@ -3,12 +3,19 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import * as messagesApi from '@/api/messages'
+import * as rescueApi from '@/api/rescue'
 import { BizError } from '@/api/http'
 import PageHero from '@/components/PageHero.vue'
-import type { MessageItem, MessageUnreadCount } from '@/api/types'
-import { messageTypeLabel, messageTypeTag, relativeTime } from '@/utils/format'
+import StatusTag from '@/components/StatusTag.vue'
+import type { MessageCategoryCount, MessageItem, MessageUnreadCount, OrderDetail } from '@/api/types'
+import { dateTime, messageTypeLabel, messageTypeTag, relativeTime } from '@/utils/format'
+import { orderStatusLabel, reportTypeLabel } from '@/utils/domain'
 
-/** P08 消息中心：四类未读数、类型与已读筛选、批量已读、按业务对象跳转。 */
+/**
+ * P08 消息中心：只承载发到当前账号的站内消息——按类型看未读、筛选已读、
+ * 批量已读、按业务对象跳转。校园公告是面向全校的公开内容，走独立的
+ * /notices 页面与侧栏菜单，不在本页混排。
+ */
 
 const router = useRouter()
 
@@ -21,6 +28,14 @@ const readFilter = ref('')
 const page = reactive({ page: 1, size: 10, total: 0 })
 
 const counts = ref<MessageUnreadCount>({
+  adoptionExpiry: 0,
+  donationProgress: 0,
+  orderProgress: 0,
+  approvalResult: 0,
+  healthReminder: 0,
+})
+
+const totals = ref<MessageCategoryCount>({
   adoptionExpiry: 0,
   donationProgress: 0,
   orderProgress: 0,
@@ -42,7 +57,7 @@ const cards = computed(() => [
     type: 'APPROVAL_RESULT',
     label: '审批结果',
     desc: '认养审核、缴费与终止',
-    count: counts.value.approvalResult,
+    count: totals.value.approvalResult,
     icon: '✓',
     tone: 'green',
   },
@@ -50,7 +65,7 @@ const cards = computed(() => [
     type: 'ADOPTION_EXPIRY',
     label: '认养到期',
     desc: '到期前提醒与释放',
-    count: counts.value.adoptionExpiry,
+    count: totals.value.adoptionExpiry,
     icon: '◷',
     tone: 'amber',
   },
@@ -58,7 +73,7 @@ const cards = computed(() => [
     type: 'DONATION_PROGRESS',
     label: '募捐进度',
     desc: '捐赠入账与项目进展',
-    count: counts.value.donationProgress,
+    count: totals.value.donationProgress,
     icon: '¥',
     tone: 'blue',
   },
@@ -66,7 +81,7 @@ const cards = computed(() => [
     type: 'ORDER_PROGRESS',
     label: '工单进展',
     desc: '上报受理与处置反馈',
-    count: counts.value.orderProgress,
+    count: totals.value.orderProgress,
     icon: '↗',
     tone: 'slate',
   },
@@ -74,7 +89,7 @@ const cards = computed(() => [
     type: 'HEALTH_REMINDER',
     label: '健康提醒',
     desc: '疫苗到期前三天提醒',
-    count: counts.value.healthReminder,
+    count: totals.value.healthReminder,
     icon: '✚',
     tone: 'rose',
   },
@@ -115,6 +130,14 @@ async function loadCounts(): Promise<void> {
   }
 }
 
+async function loadTotals(): Promise<void> {
+  try {
+    totals.value = await messagesApi.fetchTotalCounts()
+  } catch (error) {
+    ElMessage.error(error instanceof BizError ? error.message : '消息分类统计加载失败')
+  }
+}
+
 function selectType(value: string): void {
   type.value = type.value === value ? '' : value
   page.page = 1
@@ -134,6 +157,7 @@ function changeSize(): void {
 function refresh(): void {
   void loadMessages()
   void loadCounts()
+  void loadTotals()
 }
 
 function rowClassName({ row }: { row: MessageItem }): string {
@@ -158,7 +182,7 @@ async function markSelected(): Promise<void> {
       ElMessage.success(`已将 ${result.success} 条消息标记为已读`)
     }
     selected.value = []
-    await Promise.all([loadMessages(), loadCounts()])
+    await Promise.all([loadMessages(), loadCounts(), loadTotals()])
   } catch (error) {
     ElMessage.error(error instanceof BizError ? error.message : '标记已读失败')
   } finally {
@@ -183,29 +207,89 @@ async function markOne(row: MessageItem): Promise<boolean> {
   }
 }
 
+const BIZ_LABELS: Record<string, string> = {
+  ADOPTION: '认养单',
+  PROJECT: '募捐项目',
+  RESCUE_ORDER: '救助工单',
+  DONATION: '捐赠单',
+  HEALTH_RECORD: '健康记录',
+  ANIMAL: '动物档案',
+}
+
+const detailVisible = ref(false)
+const current = ref<MessageItem | null>(null)
+const orderDetail = ref<OrderDetail | null>(null)
+const orderLoading = ref(false)
+const orderError = ref('')
+
+const bizLabel = computed(() =>
+  current.value?.bizType ? (BIZ_LABELS[current.value.bizType] ?? current.value.bizType) : '—',
+)
+
+/**
+ * 能直达的详情页只有认养：审批结果、认养到期点开就该看到那张认养单。
+ * 募捐进度先留在消息详情里（用户在那里看项目编号），再由抽屉里的按钮进项目。
+ */
+const linkedTarget = computed<{ path: string; label: string } | null>(() => {
+  const row = current.value
+  if (!row?.bizId) return null
+  if (row.bizType === 'ADOPTION') {
+    return { path: `/adopt/${row.bizId}`, label: '打开认养详情' }
+  }
+  return null
+})
+
+/** 消息详情抽屉里的关联业务入口：项目按编号进详情，捐赠单落到个人中心的捐赠记录。 */
+const detailAction = computed<{ path: string; label: string } | null>(() => {
+  const row = current.value
+  if (!row?.bizId) return null
+  if (row.bizType === 'PROJECT') {
+    return { path: `/projects/${row.bizId}`, label: '查看项目详情' }
+  }
+  if (row.bizType === 'DONATION') {
+    return { path: '/me', label: '我的捐赠记录' }
+  }
+  if (row.bizType === 'ADOPTION') {
+    return { path: `/adopt/${row.bizId}`, label: '打开认养详情' }
+  }
+  return null
+})
+
 async function openMessage(row: MessageItem): Promise<void> {
-  if (!(await markOne(row))) return
-  if (row.bizType === 'ADOPTION' && row.bizId) {
-    await router.push(`/adopt/${row.bizId}`)
+  current.value = row
+  detailVisible.value = false
+  orderDetail.value = null
+  orderError.value = ''
+  await markOne(row)
+  const target = linkedTarget.value
+  if (target) {
+    await router.push(target.path)
     return
   }
-  if (row.type === 'DONATION_PROGRESS') {
-    await router.push('/fund')
-    return
+  // 没有可跳转的业务页（工单、健康记录等）时，就地展开消息详情；
+  // 工单再去 /orders/{no} 读当前状态与时间线，学生也能看到处理到哪一步。
+  detailVisible.value = true
+  if (row.type === 'ORDER_PROGRESS' && row.bizType === 'RESCUE_ORDER' && row.bizId) {
+    orderLoading.value = true
+    try {
+      orderDetail.value = await rescueApi.fetchOrder(row.bizId)
+    } catch (error) {
+      orderError.value = error instanceof BizError ? error.message : '工单详情加载失败'
+    } finally {
+      orderLoading.value = false
+    }
   }
-  if (row.type === 'ORDER_PROGRESS') {
-    await router.push('/report')
-    return
-  }
-  if (row.type === 'HEALTH_REMINDER') {
-    await router.push('/animals')
-    return
-  }
-  await loadMessages()
+}
+
+async function goLinked(): Promise<void> {
+  const target = detailAction.value
+  if (!target) return
+  detailVisible.value = false
+  await router.push(target.path)
 }
 
 onMounted(async () => {
-  await Promise.all([loadMessages(), loadCounts()])
+  await Promise.all([loadMessages(), loadCounts(), loadTotals()])
 })
 </script>
 
@@ -214,7 +298,6 @@ onMounted(async () => {
     <PageHero title="消息中心">
       <template #actions>
         <el-tag type="warning" effect="plain">未读 {{ unreadTotal }} 条</el-tag>
-        <el-button @click="router.push('/notices')">校园公告</el-button>
         <el-button :loading="loading" @click="refresh">刷新</el-button>
       </template>
     </PageHero>
@@ -233,14 +316,17 @@ onMounted(async () => {
           <b>{{ card.label }}</b>
           <small>{{ card.desc }}</small>
         </span>
-        <strong>{{ card.count }}</strong>
+        <span class="message-count">
+          <strong>{{ card.count }}</strong>
+          <small>条</small>
+        </span>
       </button>
     </div>
 
     <section class="card">
       <div class="card-head">
         <div class="toolbar">
-          <el-select v-model="type" style="width: 150px" @change="changeFilter">
+          <el-select v-model="type" placeholder="全部类型" style="width: 150px" @change="changeFilter">
             <el-option
               v-for="item in typeOptions"
               :key="item.value"
@@ -248,7 +334,7 @@ onMounted(async () => {
               :value="item.value"
             />
           </el-select>
-          <el-select v-model="readFilter" style="width: 130px" @change="changeFilter">
+          <el-select v-model="readFilter" placeholder="全部消息" style="width: 130px" @change="changeFilter">
             <el-option label="全部消息" value="" />
             <el-option label="仅未读" value="false" />
             <el-option label="仅已读" value="true" />
@@ -318,13 +404,74 @@ onMounted(async () => {
       </div>
 
     </section>
+
+    <el-drawer v-model="detailVisible" title="消息详情" size="520px" append-to-body>
+      <div v-if="current" class="msg-detail">
+        <div class="msg-meta">
+          <el-tag :type="messageTypeTag(current.type)" effect="plain">
+            {{ messageTypeLabel(current.type) }}
+          </el-tag>
+          <el-tag :type="current.readFlag ? 'info' : 'warning'" size="small" effect="plain">
+            {{ current.readFlag ? '已读' : '未读' }}
+          </el-tag>
+          <span class="muted">{{ relativeTime(current.createdAt) }}</span>
+        </div>
+
+        <h2 class="msg-title">{{ current.title }}</h2>
+
+        <dl class="msg-facts">
+          <div><dt>送达时间</dt><dd>{{ dateTime(current.createdAt) }}</dd></div>
+          <div v-if="current.readAt"><dt>阅读时间</dt><dd>{{ dateTime(current.readAt) }}</dd></div>
+          <div>
+            <dt>关联对象</dt>
+            <dd>
+              {{ bizLabel }}
+              <span v-if="current.bizId"> / <span class="mono">{{ current.bizId }}</span></span>
+            </dd>
+          </div>
+        </dl>
+
+        <section
+          v-if="current.type === 'ORDER_PROGRESS' && current.bizType === 'RESCUE_ORDER'"
+          class="msg-block"
+        >
+          <div v-if="orderLoading" class="muted">工单加载中…</div>
+          <div v-else-if="orderError" class="notice">{{ orderError }}</div>
+          <template v-else-if="orderDetail">
+            <div class="msg-block-head">
+              <span class="mono">{{ orderDetail.orderNo }}</span>
+              <StatusTag :code="orderDetail.status" :label="orderStatusLabel(orderDetail.status)" />
+            </div>
+            <div class="msg-line">{{ reportTypeLabel(orderDetail.type) }} · {{ orderDetail.pointName }}</div>
+            <div class="msg-line muted">
+              上报单 {{ orderDetail.reportNo }} · 处置时限 {{ dateTime(orderDetail.deadlineAt) }}
+            </div>
+            <p class="msg-desc">{{ orderDetail.description }}</p>
+            <ol v-if="orderDetail.timeline.length" class="msg-timeline">
+              <li v-for="item in orderDetail.timeline" :key="item.at + item.action">
+                <span class="mono">{{ dateTime(item.at) }}</span>
+                <span>{{ item.actionLabel }}</span>
+                <span v-if="item.note" class="muted">· {{ item.note }}</span>
+              </li>
+            </ol>
+          </template>
+        </section>
+
+        <div class="msg-actions">
+          <button v-if="detailAction" class="btn" type="button" @click="goLinked">
+            {{ detailAction.label }}
+          </button>
+          <button class="btn ghost" type="button" @click="detailVisible = false">关闭</button>
+        </div>
+      </div>
+    </el-drawer>
   </div>
 </template>
 
 <style scoped>
 .message-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 16px;
 }
@@ -405,6 +552,18 @@ onMounted(async () => {
   color: var(--accent);
 }
 
+.message-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.message-count small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .toolbar,
 .head-actions {
   display: flex;
@@ -465,6 +624,90 @@ onMounted(async () => {
 
 :deep(.unread-row) {
   background: #fffdf7;
+}
+
+.msg-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.msg-meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.msg-title {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.5;
+}
+
+.msg-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 0;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.msg-facts dt {
+  margin-bottom: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.msg-facts dd {
+  margin: 0;
+  font-size: 13px;
+  word-break: break-all;
+}
+
+.msg-block {
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--chip);
+}
+
+.msg-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.msg-line {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.msg-desc {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.msg-timeline {
+  margin: 10px 0 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.msg-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+@media (max-width: 1180px) {
+  .message-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 980px) {

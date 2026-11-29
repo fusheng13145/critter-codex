@@ -21,6 +21,8 @@ public interface MessageRepository {
 
     List<MessageTypeCount> countUnreadByType(long receiverId, LocalDateTime since);
 
+    List<MessageTypeCount> countByType(long receiverId, LocalDateTime since);
+
     Optional<Boolean> findReadFlag(long id, long receiverId);
 
     int markRead(long id, long receiverId, LocalDateTime readAt);
