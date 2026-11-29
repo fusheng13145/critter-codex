@@ -9,3 +9,6 @@ critter-backend/data/
 # 部署密钥与本地数据库备份
 deploy/.env
 deploy/backups/
+
+# 课程设计交付包（二进制与提交材料，不入源码仓）
+交付材料/
