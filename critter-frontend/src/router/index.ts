@@ -80,6 +80,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '群体档案', menu: 'archive', owner: 'B' },
       },
       {
+        path: 'media',
+        name: 'media-queue',
+        component: () => import('@/views/archive/MediaQueueView.vue'),
+        meta: { title: '素材审核', menu: 'archive', owner: 'B' },
+      },
+      {
         path: 'species',
         name: 'species',
         component: () => import('@/views/archive/SpeciesView.vue'),
@@ -89,13 +95,13 @@ const routes: RouteRecordRaw[] = [
         path: 'points',
         name: 'points',
         component: () => import('@/views/archive/PointManageView.vue'),
-        meta: { title: '点位维护', menu: 'archive', owner: 'B' },
+        meta: { title: '点位维护', menu: 'archive', owner: 'B', adminOnly: true },
       },
       {
         path: 'patrols',
         name: 'patrols',
         component: () => import('@/views/archive/PatrolView.vue'),
-        meta: { title: '巡查记录', menu: 'archive', owner: 'B' },
+        meta: { title: '巡查记录', menu: 'archive', owner: 'B', adminOnly: true },
       },
       {
         path: 'adopt',
@@ -108,6 +114,12 @@ const routes: RouteRecordRaw[] = [
         name: 'plan-manage',
         component: () => import('@/views/adopt/PlanManageView.vue'),
         meta: { title: '认养方案配置', menu: 'adopt', owner: 'C' },
+      },
+      {
+        path: 'adoption-requests',
+        name: 'adoption-requests',
+        component: () => import('@/views/AdoptionRequestsView.vue'),
+        meta: { title: '领养申请与回访', menu: 'adopt', owner: 'C' },
       },
       {
         path: 'adopt/:no',
@@ -150,6 +162,12 @@ const routes: RouteRecordRaw[] = [
         name: 'projects',
         component: () => import('@/views/fund/ProjectsView.vue'),
         meta: { title: '募捐项目', menu: 'fund', owner: 'B' },
+      },
+      {
+        path: 'donations',
+        name: 'donations',
+        component: () => import('@/views/fund/DonationReviewView.vue'),
+        meta: { title: '捐赠核对', menu: 'fund', owner: 'B' },
       },
       {
         path: 'projects/:id',
@@ -203,13 +221,13 @@ const routes: RouteRecordRaw[] = [
         path: 'notices',
         name: 'notices',
         component: () => import('@/views/NoticeListView.vue'),
-        meta: { title: '校园公告', menu: 'content', owner: 'C' },
+        meta: { title: '校园公告', menu: 'notice', owner: 'C' },
       },
       {
         path: 'notices/:id',
         name: 'notice-detail',
         component: () => import('@/views/NoticeDetailView.vue'),
-        meta: { title: '公告详情', menu: 'content', owner: 'C' },
+        meta: { title: '公告详情', menu: 'notice', owner: 'C' },
       },
     ],
   },
@@ -247,6 +265,10 @@ router.beforeEach(async (to) => {
   const menu = to.meta.menu
   if (menu && !auth.hasMenu(menu)) {
     ElMessage.warning('当前身份没有该菜单权限')
+    return { name: 'home' }
+  }
+  if (to.meta.adminOnly && !auth.isAdmin) {
+    ElMessage.warning('该页面仅管理员可访问')
     return { name: 'home' }
   }
   return true

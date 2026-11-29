@@ -96,6 +96,7 @@ export const DONATION_STATUS_OPTIONS: SelectOption[] = [
 export const HEALTH_TYPE_OPTIONS: SelectOption[] = [
   { value: 'VACCINE', label: '疫苗' },
   { value: 'DEWORM', label: '驱虫' },
+  { value: 'MEDICATION', label: '用药' },
   { value: 'WEIGHT', label: '体重' },
   { value: 'HISTORY', label: '病史' },
 ]
@@ -182,6 +183,7 @@ const DONATION_STATUS_LABELS: Record<string, string> = {
 const HEALTH_TYPE_LABELS: Record<string, string> = {
   VACCINE: '疫苗',
   DEWORM: '驱虫',
+  MEDICATION: '用药',
   WEIGHT: '体重',
   HISTORY: '病史',
 }

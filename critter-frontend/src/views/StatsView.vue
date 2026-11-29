@@ -140,7 +140,7 @@ onMounted(load)
       <input v-model="from" class="input" type="date" style="min-width: 160px" />
       <span class="muted">至</span>
       <input v-model="to" class="input" type="date" style="min-width: 160px" />
-      <button class="btn ghost sm" type="button" @click="load">应用</button>
+      <button class="btn ghost sm" type="button" @click="load">查询</button>
       <button class="btn ghost sm" type="button" @click="resetRange">重置</button>
     </div>
 

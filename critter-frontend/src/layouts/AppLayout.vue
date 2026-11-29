@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
+import brandMark from '@/assets/brand-mark-white.png'
 
 /**
  * 全站外壳：侧栏 + 顶栏（原型"青绿自然"）。
@@ -22,6 +23,7 @@ const ICONS: Record<string, string> = {
   fund: '¥',
   medical: '✚',
   volunteer: '✿',
+  notice: '▦',
   content: '✉',
   stats: '◔',
   admin: '⚙',
@@ -81,7 +83,7 @@ onMounted(() => {
   <div class="app" :class="{ collapsed }">
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-mark">青</div>
+        <img class="brand-mark" :src="brandMark" alt="青檐万灵册" />
         <b>青檐万灵册</b>
       </div>
       <nav>
@@ -105,7 +107,7 @@ onMounted(() => {
         <div class="top-actions">
           <span class="pill">{{ auth.user?.primaryRoleLabel ?? '游客' }}</span>
           <span class="muted" style="font-size: 12px">{{ today }}</span>
-          <el-dropdown trigger="click" @command="handleCommand">
+          <el-dropdown trigger="click" popper-class="user-menu" placement="bottom-end" @command="handleCommand">
             <span class="avatar" :title="auth.displayName">{{ auth.avatarText }}</span>
             <template #dropdown>
               <el-dropdown-menu>

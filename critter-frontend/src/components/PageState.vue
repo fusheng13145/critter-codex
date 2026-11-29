@@ -1,57 +1,43 @@
 <script setup lang="ts">
 /**
  * 页面状态容器：加载、失败、空三种分支收口，页面只关心成功态。
- * 文案只在"失败"时出现，因为失败信息本身要可读；
- * 加载与空态用形态表达（骨架条 / 空框），不再各页写一句解释。
+ * 加载时保留页面内容与高度，不再插入闪动的骨架条；数据到了原地替换，
+ * 避免每次切换页签都先看到一段骨架动画。
  */
 defineProps<{
   loading?: boolean
   error?: string
   empty?: boolean
+  /** 空态文案：说明是“没有数据”而不是页面没加载出来。 */
+  emptyText?: string
 }>()
 </script>
 
 <template>
-  <div v-if="loading" class="state-skeleton" role="status" aria-label="加载中">
-    <i /><i /><i />
+  <div v-if="error" class="notice">{{ error }}</div>
+  <div v-else-if="loading" class="state-loading" aria-busy="true">
+    <slot />
   </div>
-  <div v-else-if="error" class="notice">{{ error }}</div>
-  <div v-else-if="empty" class="state-empty" aria-label="暂无数据">
+  <div v-else-if="empty" class="state-empty" role="status">
     <span />
+    <p>{{ emptyText || '暂无数据' }}</p>
   </div>
   <slot v-else />
 </template>
 
 <style scoped>
-.state-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 6px 0;
-}
-
-.state-skeleton i {
-  display: block;
-  height: 38px;
-  border-radius: var(--radius-sm);
-  background: linear-gradient(90deg, var(--chip), var(--hover), var(--chip));
-  background-size: 200% 100%;
-  animation: sweep 1.4s linear infinite;
-}
-
-.state-skeleton i:nth-child(2) {
-  width: 86%;
-}
-
-.state-skeleton i:nth-child(3) {
-  width: 72%;
+.state-loading {
+  /* 首次进入时只占住内容高度，不做骨架动画；已有数据时原地保留，避免闪烁。 */
+  min-height: 120px;
 }
 
 .state-empty {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 96px;
+  gap: 9px;
+  min-height: 108px;
   border: 1px dashed var(--line);
   border-radius: var(--radius);
 }
@@ -62,12 +48,9 @@ defineProps<{
   background: var(--line);
 }
 
-@keyframes sweep {
-  from {
-    background-position: 200% 0;
-  }
-  to {
-    background-position: -200% 0;
-  }
+.state-empty p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
 }
 </style>

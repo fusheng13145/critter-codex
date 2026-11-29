@@ -21,17 +21,21 @@ const auth = useAuthStore()
 
 const visibleItems = computed(() => props.items.filter((item) => !item.adminOnly || auth.isAdmin))
 
+/** 先认精确路径，再认前缀：/adopt/plans 只亮“方案配置”，不能同时亮“认养专区”。 */
+const activePath = computed(() => {
+  const exact = visibleItems.value.find((item) => route.path === item.path)
+  if (exact) return exact.path
+  return visibleItems.value.find((item) => item.matchPrefix && route.path.startsWith(`${item.path}/`))?.path
+})
+
 function isActive(item: TabItem): boolean {
-  if (route.path === item.path) return true
-  if (item.matchPrefix && item.path !== '/report') {
-    return route.path.startsWith(`${item.path}/`)
-  }
-  return false
+  return activePath.value === item.path
 }
 </script>
 
 <template>
-  <nav class="section-tabs" aria-label="页面导航">
+  <!-- 只有一个可见入口时不渲染二级导航条：单个“当前页”标签既不可点，也白占一行。 -->
+  <nav v-if="visibleItems.length > 1" class="section-tabs" aria-label="页面导航">
     <router-link
       v-for="item in visibleItems"
       :key="item.path"

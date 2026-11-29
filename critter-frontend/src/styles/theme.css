@@ -1,4 +1,4 @@
-﻿/* ============================================================
+/* ============================================================
    青檐万灵册 · 设计令牌与基础样式
    来源：frontend-prototype/青绿自然.html（A 负责全站视觉统一，B/C 直接复用本文件的类）
    颜色、圆角、阴影一律走变量，禁止页面里写死色值。
@@ -149,16 +149,14 @@ p {
 }
 
 .brand-mark {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 5px;
   border-radius: var(--radius-sm);
   background: var(--accent);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 19px;
-  font-weight: 700;
+  object-fit: contain;
+  display: block;
   flex: 0 0 auto;
 }
 
@@ -205,11 +203,11 @@ nav {
   color: var(--ink);
 }
 
+/* 选中只靠底色、字色与字重，不再画左侧深绿边线 */
 .nav-item.active {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .main {
@@ -336,6 +334,13 @@ nav {
   margin-bottom: 16px;
 }
 
+/* 网格子项默认 min-width:auto 会把表格的 min-content 当成列宽，长表头/固定列
+   能把整页横向撑开；显式归零后列宽回到容器内，表格自己横向滚动。 */
+.grid2 > *,
+.grid3 > * {
+  min-width: 0;
+}
+
 /* 两块内容高度差很大时用：卡片保持自然高度，不被拉伸出大片空白 */
 .grid2.align-start {
   align-items: start;
@@ -362,6 +367,17 @@ nav {
   justify-content: space-between;
   margin-bottom: 14px;
   gap: 10px;
+}
+
+/* 卡片标题不参与压缩：extra 里的控件宽度再大，也不许把标题拆成两行 */
+.card-head h2 {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.card-head > .select {
+  width: auto;
+  min-width: 150px;
 }
 
 .list {
@@ -538,6 +554,11 @@ nav {
   min-width: 220px;
 }
 
+.toolbar .result-count {
+  margin-left: auto;
+  font-size: 12px;
+}
+
 .textarea {
   min-height: 96px;
   resize: vertical;
@@ -689,7 +710,7 @@ table.native tbody tr:hover {
   align-items: center;
   justify-content: center;
   padding: 32px 24px;
-  background: #101a16;
+  background: #e8eee4;
 }
 
 /* 原片铺满视口再虚化：留出屋檐轮廓，只当氛围层，册子仍是主体 */
@@ -699,7 +720,8 @@ table.native tbody tr:hover {
   inset: -32px;
   z-index: -1;
   background: url('../assets/login-bg.jpg') center 30% / cover no-repeat;
-  filter: blur(9px) saturate(0.86) brightness(1.05);
+  filter: blur(10px) saturate(0.5) brightness(1.6);
+  opacity: 0.5;
 }
 
 /* 四角压暗，让米白书页干净地浮出来 */
@@ -708,7 +730,7 @@ table.native tbody tr:hover {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(120% 92% at 50% 42%, rgba(9, 18, 15, 0.18), rgba(9, 18, 15, 0.66) 78%);
+  background: radial-gradient(120% 92% at 50% 42%, rgba(20, 34, 28, 0.04), rgba(20, 34, 28, 0.16) 78%);
 }
 
 .login-book {
@@ -717,12 +739,12 @@ table.native tbody tr:hover {
   height: min(648px, calc(100vh - 64px));
   display: grid;
   grid-template-columns: 420px minmax(0, 1fr);
-  background: var(--book-paper);
-  border-radius: 3px;
+  background: transparent;
+  border-radius: 18px;
   overflow: hidden;
-  /* 暗底上靠一圈细描边 + 更深的落影把书从背景里托起来 */
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 0 1px rgba(232, 226, 210, 0.22),
-    0 46px 84px -30px rgba(0, 0, 0, 0.62), 0 12px 26px -16px rgba(0, 0, 0, 0.5);
+  /* 玻璃面板：一圈高光描边 + 柔和外影，托在虚化背景之上 */
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.55),
+    0 26px 60px -28px rgba(42, 80, 65, 0.3), 0 8px 20px -12px rgba(42, 80, 65, 0.16);
 }
 
 .login-cover {
@@ -742,13 +764,13 @@ table.native tbody tr:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: grayscale(1) contrast(1.04) brightness(1.1);
+  filter: grayscale(1) contrast(1.02) brightness(1.02);
 }
 
 .cover-veil {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(11, 25, 20, 0.74) 0%, rgba(16, 35, 28, 0.56) 46%, rgba(10, 22, 18, 0.93) 100%);
+  background: linear-gradient(180deg, rgba(27, 53, 44, 0.04) 0%, rgba(27, 53, 44, 0.14) 46%, rgba(27, 53, 44, 0.34) 100%);
 }
 
 .cover-seal {
@@ -774,23 +796,32 @@ table.native tbody tr:hover {
 }
 
 .form-title {
-  margin: 0 0 28px;
-  font-family: 'Songti SC', 'STSong', 'SimSun', serif;
-  font-size: 26px;
+  margin: 0 0 20px;
+  font-family: 'KaiTi', 'STKaiti', 'Kaiti SC', '楷体', 'kai', serif;
+  font-size: 28px;
   font-weight: 400;
   line-height: 1.3;
+  /* 居中时字距会在末字后多留一格，缩进半格把视觉重心拉回正中 */
+  text-align: center;
+  text-indent: 0.1em;
   letter-spacing: 0.2em;
   color: #1f3129;
 }
 
+/* 顶部对齐而非居中：书名与标签的 y 坐标由 padding 决定，切换模式时零位移 */
 .login-main {
   display: flex;
-  align-items: safe center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 52px 56px;
+  padding: 40px 56px;
   overflow-y: auto;
-  background: linear-gradient(90deg, rgba(27, 53, 44, 0.07), rgba(27, 53, 44, 0) 34px),
-    var(--book-paper);
+  /* 玻璃拟态：半透明高光渐变 + 强模糊，背后照片只留光影 */
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.4) 46%,
+    rgba(255, 255, 255, 0.52) 100%);
+  backdrop-filter: blur(26px) saturate(1.18) brightness(1.12);
+  -webkit-backdrop-filter: blur(26px) saturate(1.18) brightness(1.12);
+  border-left: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 1px 0 0 rgba(255, 255, 255, 0.22);
 }
 
 .login-form {
@@ -798,21 +829,30 @@ table.native tbody tr:hover {
   max-width: 372px;
 }
 
-.auth-tabs {
-  display: flex;
-  gap: 30px;
-  margin-bottom: 24px;
+/* 不支持磨砂玻璃时退回不透明纸页，避免字形压在照片上 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .login-main {
+    background: linear-gradient(90deg, rgba(27, 53, 44, 0.07), rgba(27, 53, 44, 0) 34px),
+      var(--book-paper);
+  }
 }
 
-/* 两个标签固定同宽、各带底线，切换只换颜色与线宽，尺寸恒定 */
+.auth-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 30px;
+  margin-bottom: 18px;
+}
+
+/* 两个标签固定同宽、各带底线；文字在框内居中，与底线同一中轴 */
 .auth-tabs button {
   width: 84px;
   border: 0;
-  border-bottom: 1px solid #d3cbb6;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.45);
   background: transparent;
   padding: 0 0 10px;
   font-size: 15px;
-  text-align: left;
+  text-align: center;
   color: #7a847b;
   cursor: pointer;
   transition: color 0.15s;
@@ -825,7 +865,7 @@ table.native tbody tr:hover {
 }
 
 .login-form .field {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 /* 注册表单并排字段：单列六行会把册页撑高 180px，两列压回同一册高 */
@@ -836,11 +876,15 @@ table.native tbody tr:hover {
 }
 
 .login-form .field-row .field {
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .login-form .field-row .span2 {
   grid-column: 1 / -1;
+}
+
+.login-form .field-error {
+  margin-top: 3px;
 }
 
 .login-form .field label {
@@ -850,10 +894,12 @@ table.native tbody tr:hover {
 }
 
 .login-form .input {
-  height: 42px;
-  border-radius: 6px;
-  border-color: #ded8c6;
-  background: #fffdf7;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.52);
+  background: rgba(255, 255, 255, 0.62);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  color: var(--book-ink);
 }
 
 .login-form textarea.input {
@@ -895,7 +941,7 @@ table.native tbody tr:hover {
   gap: 8px;
   margin-top: 14px;
   font-size: 13px;
-  color: #8d9284;
+  color: #4c5b54;
 }
 
 .login-links button {
@@ -903,7 +949,7 @@ table.native tbody tr:hover {
   background: transparent;
   padding: 0;
   font-size: 13px;
-  color: #8d9284;
+  color: #4c5b54;
   cursor: pointer;
 }
 
@@ -919,13 +965,13 @@ table.native tbody tr:hover {
 .login-demo {
   margin-top: 26px;
   padding-top: 16px;
-  border-top: 1px dashed var(--book-line);
+  border-top: 1px dashed rgba(255, 255, 255, 0.42);
 }
 
 .demo-label {
   font-size: 10.5px;
   letter-spacing: 0.16em;
-  color: #8d9284;
+  color: #4c5b54;
   margin-bottom: 4px;
 }
 
@@ -936,7 +982,7 @@ table.native tbody tr:hover {
   width: 100%;
   padding: 8px 0;
   border: 0;
-  border-bottom: 1px solid #f0ebdd;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.24);
   background: transparent;
   font-size: 13px;
   color: var(--book-ink);
@@ -952,7 +998,7 @@ table.native tbody tr:hover {
   font-size: 12px;
   font-weight: 400;
   letter-spacing: 0.04em;
-  color: #8d9284;
+  color: #4c5b54;
 }
 
 .code-line {
@@ -1069,8 +1115,183 @@ table.native tbody tr:hover {
 }
 
 /* ---------- Element Plus 细节统一 ---------- */
+/* 组件库按钮与原生 .btn 同一尺寸、同一圆角，避免同页出现两种按钮高度。 */
 .el-button {
+  height: 36px;
+  padding: 0 15px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.el-button--small {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.el-button--primary {
+  --el-button-bg-color: var(--accent);
+  --el-button-border-color: var(--accent);
+  --el-button-hover-bg-color: #3b7d67;
+  --el-button-hover-border-color: #3b7d67;
+}
+
+.el-button--primary.is-plain {
+  --el-button-bg-color: var(--accent-soft);
+  --el-button-border-color: var(--accent-soft);
+  --el-button-text-color: var(--accent);
+}
+
+.el-button--default {
+  --el-button-border-color: var(--line);
+  --el-button-hover-bg-color: var(--hover);
+  --el-button-hover-border-color: var(--accent-2);
+  --el-button-hover-text-color: var(--accent);
+}
+
+.el-button.is-text {
+  height: 32px;
+  padding: 0 10px;
+  color: var(--accent);
+}
+
+/* Element 表格与原生 table.native 共用同一套表头、行距、边框和阴影。 */
+.el-table {
+  --el-table-border-color: var(--line);
+  --el-table-header-bg-color: var(--table-head);
+  --el-table-header-text-color: var(--muted);
+  --el-table-row-hover-bg-color: var(--hover);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  font-size: 13px;
+}
+
+.el-table th.el-table__cell {
+  font-weight: 600;
+  padding: 9px 0;
+}
+
+.el-table td.el-table__cell {
+  padding: 9px 0;
+}
+
+.el-table .cell {
+  padding: 0 14px;
+  line-height: 1.7;
+}
+
+.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background: #fbfcfb;
+}
+
+/* 状态标签与全站 .tag 同形：胶囊、无边框、11px。 */
+.el-tag {
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  line-height: 20px;
+}
+
+.el-tag--warning {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.el-tag--danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.el-tag--info {
+  background: var(--chip);
+  color: var(--muted);
+}
+
+.el-tag--success {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* 页内页签与 SectionTabs 同一胶囊外观，去掉 Element 默认下划线。 */
+.el-tabs__header {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 14px;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.el-tabs__nav-wrap::after {
+  display: none;
+}
+
+.el-tabs__nav {
+  gap: 4px;
+}
+
+.el-tabs__item {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.el-tabs__item.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.el-tabs__active-bar {
+  display: none;
+}
+
+.el-dropdown-menu {
   font-family: var(--font);
+}
+
+/* 头像下拉：与全站同字体、同字号、同色，避免落到浏览器默认衬线 */
+.user-menu.el-popper {
+  min-width: 128px;
+  padding: 6px;
+  border-color: var(--line);
+  border-radius: var(--radius-sm);
+  font-family: var(--font);
+  box-shadow: 0 10px 26px -14px rgba(42, 80, 65, 0.28), var(--shadow);
+}
+
+.user-menu .el-dropdown-menu {
+  padding: 0;
+}
+
+.user-menu .el-dropdown-menu__item {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 34px;
+  color: var(--ink);
+}
+
+.user-menu .el-dropdown-menu__item:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.user-menu .el-dropdown-menu__item--divided {
+  margin-top: 4px;
+  border-top-color: var(--line);
 }
 
 .el-table {
@@ -1096,6 +1317,33 @@ table.native tbody tr:hover {
 
 .el-dialog {
   border-radius: var(--radius);
+}
+
+/* 全站模态框统一垂直居中：默认贴在顶部 15vh 太靠上。
+   视口不够高时对话框限高、正文内部滚动，不会把标题栏顶出屏幕。 */
+.el-overlay-dialog {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.el-overlay-dialog .el-dialog {
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 64px);
+  margin: 0 auto;
+}
+
+.el-overlay-dialog .el-dialog__header,
+.el-overlay-dialog .el-dialog__footer {
+  flex: 0 0 auto;
+}
+
+.el-overlay-dialog .el-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .el-pagination {
@@ -1124,6 +1372,17 @@ table.native tbody tr:hover {
   .brand b,
   .nav-item span + span {
     display: none;
+  }
+
+  .brand {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    padding: 4px;
   }
 
   .nav-item {
