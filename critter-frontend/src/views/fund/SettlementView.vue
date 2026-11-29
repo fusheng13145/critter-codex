@@ -6,6 +6,7 @@ import { BizError } from '@/api/http'
 import { fileContentUrl } from '@/api/file'
 import PageHero from '@/components/PageHero.vue'
 import SectionTabs from '@/components/SectionTabs.vue'
+import { FUND_TABS } from '@/constants/navigation'
 import PanelCard from '@/components/PanelCard.vue'
 import PageState from '@/components/PageState.vue'
 import { dateTime, money } from '@/utils/format'
@@ -70,9 +71,6 @@ async function appendNote(): Promise<void> {
   <div>
     <PageHero
       :title="settlement?.projectName || '结项公示'"
-      :desc="settlement
-        ? `${settlement.projectNo} · 发布于 ${dateTime(settlement.publishedAt)}`
-        : errorText || '正在读取结项公示…'"
     >
       <template #actions>
         <button class="btn ghost" type="button" @click="router.push(`/projects/${projectNo}`)">返回项目</button>
@@ -80,15 +78,9 @@ async function appendNote(): Promise<void> {
       </template>
     </PageHero>
 
-    <SectionTabs
-      :items="[
-        { label: '募捐项目', path: '/projects' },
-        { label: '资金台账', path: '/ledger', adminOnly: true },
-        { label: '支出复核', path: '/expenses', adminOnly: true },
-      ]"
-    />
+    <SectionTabs :items="FUND_TABS" />
 
-    <PageState :loading="loading" :error="errorText" :empty="!settlement" empty-text="项目尚未发布结项公示">
+    <PageState :loading="loading" :error="errorText" :empty="!settlement">
       <template v-if="settlement">
         <div class="metrics">
           <div class="metric">
@@ -122,34 +114,33 @@ async function appendNote(): Promise<void> {
           </PanelCard>
         </div>
 
-        <PanelCard title="公示附件" :more="`${settlement.attachments.length} 个`">
+        <PanelCard title="公示附件">
           <div v-if="!settlement.attachments.length" class="muted empty-line">未上传附件</div>
           <div v-else class="attachment-list">
             <a
-              v-for="(fileId, index) in settlement.attachments"
-              :key="fileId"
+              v-for="(file, index) in settlement.attachments"
+              :key="file.fileId"
               class="attachment"
-              :href="fileContentUrl(fileId)"
+              :href="fileContentUrl(file.fileId)"
               target="_blank"
               rel="noopener"
             >
-              附件 {{ index + 1 }}
-              <span class="mono">{{ fileId }}</span>
+              <span class="attachment-name">
+                {{ file.name && file.name !== file.fileId ? file.name : `附件 ${index + 1}` }}
+              </span>
+              <span class="muted small">附件 {{ index + 1 }}</span>
             </a>
           </div>
         </PanelCard>
 
-        <div class="footnote">
-          结项公示与资金台账同源：收入取已核对捐赠，支出取已复核支出；公开接受全校监督。
-        </div>
+
 
         <PanelCard
           title="结项后追加说明"
-          :more="`${settlement.appendNotes.length} 条`"
           style="margin-top: 16px"
         >
           <div v-if="!settlement.appendNotes.length" class="muted empty-line">
-            暂无追加说明。结项后如有资金去向补充、退款处置等，由管理员在此留痕。
+            暂无追加说明
           </div>
           <div v-else class="note-list">
             <div v-for="(item, index) in settlement.appendNotes" :key="index" class="note-item">
@@ -162,7 +153,7 @@ async function appendNote(): Promise<void> {
             </div>
           </div>
 
-          <div v-if="auth.isAdmin" class="note-form">
+          <div v-if="auth.isAnimalAdmin" class="note-form">
             <textarea
               v-model="noteText"
               class="textarea"
@@ -235,8 +226,15 @@ async function appendNote(): Promise<void> {
   border-color: var(--accent);
 }
 
-.attachment .mono {
-  color: var(--muted);
+.attachment-name {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.attachment .muted {
   font-size: 11px;
 }
 

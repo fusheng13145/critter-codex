@@ -40,6 +40,11 @@ public class MyBatisAdoptionRepository implements AdoptionRepository {
     }
 
     @Override
+    public List<Long> findActiveOwnerUserIds(long animalId) {
+        return mapper.findActiveOwnerUserIds(animalId);
+    }
+
+    @Override
     public long countActiveByUser(long userId) {
         return mapper.countActiveByUser(userId);
     }

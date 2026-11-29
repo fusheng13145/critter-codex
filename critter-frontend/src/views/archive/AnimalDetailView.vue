@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import * as archiveApi from '@/api/archive'
+import * as adoptionRequestsApi from '@/api/adoptionRequests'
 import { BizError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import PageHero from '@/components/PageHero.vue'
 import SectionTabs from '@/components/SectionTabs.vue'
+import { ARCHIVE_TABS } from '@/constants/navigation'
 import PanelCard from '@/components/PanelCard.vue'
 import PageState from '@/components/PageState.vue'
 import StatusTag from '@/components/StatusTag.vue'
@@ -25,6 +28,7 @@ import {
   fileIdFromUrl,
   genderLabel,
 } from '@/utils/domain'
+import { colorLabel, ensureAnimalColors } from '@/utils/animalColors'
 import type { AnimalChangeLogView, AnimalDetail, AnimalStatusLogView, PointView } from '@/api/types'
 
 /**
@@ -48,6 +52,52 @@ const editVisible = ref(false)
 const statusVisible = ref(false)
 const mergeVisible = ref(false)
 const qrVisible = ref(false)
+
+/** 可申请离校领养的动物状态（与后端 ELIGIBLE 集合一致）。 */
+const ELIGIBLE_STATUS = ['ON_CAMPUS', 'TREATING', 'HOSPITALIZED', 'TO_RELEASE']
+const applyVisible = ref(false)
+const applyBusy = ref(false)
+const applyForm = reactive({ guardianConsent: false, housingNote: '', contact: '' })
+
+const canApply = computed(() => {
+  if (!animal.value || auth.isAdmin) return false
+  if (!auth.hasRole('ADOPTER') && !auth.hasRole('VOLUNTEER')) return false
+  return ELIGIBLE_STATUS.includes(animal.value.status)
+})
+
+function openApply(): void {
+  applyForm.guardianConsent = false
+  applyForm.housingNote = ''
+  applyForm.contact = ''
+  applyVisible.value = true
+}
+
+async function submitApply(): Promise<void> {
+  if (!animal.value) return
+  if (!applyForm.guardianConsent) {
+    ElMessage.warning('请确认已取得监护人同意')
+    return
+  }
+  if (!applyForm.housingNote.trim() || !applyForm.contact.trim()) {
+    ElMessage.warning('请填写居住说明与联系方式')
+    return
+  }
+  applyBusy.value = true
+  try {
+    await adoptionRequestsApi.submitAdoptionRequest({
+      animalCode: animal.value.code,
+      guardianConsent: applyForm.guardianConsent,
+      housingNote: applyForm.housingNote.trim(),
+      contact: applyForm.contact.trim(),
+    })
+    applyVisible.value = false
+    ElMessage.success('领养申请已提交，等待审核')
+  } catch (error) {
+    ElMessage.error(error instanceof BizError ? error.message : '申请提交失败')
+  } finally {
+    applyBusy.value = false
+  }
+}
 
 async function load(): Promise<void> {
   if (!code) return
@@ -95,7 +145,7 @@ async function afterSaved(): Promise<void> {
 
 onMounted(() => {
   loadPoints()
-  load()
+  ensureAnimalColors().then(() => load())
 })
 </script>
 
@@ -103,15 +153,15 @@ onMounted(() => {
   <div>
     <PageHero
       :title="animal?.name || code || '档案详情'"
-      :desc="animal ? `编号 ${animal.code} · ${categoryLabel(animal.category)} · ${animal.point?.name ?? '点位待补'}` : errorText ? '档案读取失败，请返回列表或刷新重试。' : '正在读取档案…'"
     >
       <template #actions>
         <button class="btn ghost" type="button" @click="router.push('/animals')">返回列表</button>
         <button class="btn ghost" type="button" :disabled="loading" @click="load">刷新</button>
         <FollowButton v-if="animal" biz-type="ANIMAL" :biz-id="animal.code" label="关注这只动物" />
-        <button v-if="auth.isAdmin && animal" class="btn ghost" type="button" @click="editVisible = true">编辑档案</button>
-        <button v-if="auth.isAdmin && animal" class="btn ghost" type="button" @click="mergeVisible = true">合并重复档案</button>
-        <button v-if="auth.isAdmin && animal" class="btn ghost" type="button" @click="qrVisible = true">二维码贴牌</button>
+        <button v-if="canApply" class="btn" type="button" @click="openApply">申请领养离校</button>
+        <button v-if="auth.isAnimalAdmin && animal" class="btn ghost" type="button" @click="editVisible = true">编辑档案</button>
+        <button v-if="auth.isAnimalAdmin && animal" class="btn ghost" type="button" @click="mergeVisible = true">合并重复档案</button>
+        <button v-if="auth.isAnimalAdmin && animal" class="btn ghost" type="button" @click="qrVisible = true">二维码贴牌</button>
         <button
           v-if="auth.hasRole('ANIMAL_ADMIN') && animal && animal.allowedStatuses.length"
           class="btn"
@@ -123,25 +173,17 @@ onMounted(() => {
       </template>
     </PageHero>
 
-    <SectionTabs
-      :items="[
-        { label: '个体档案', path: '/animals', matchPrefix: true },
-        { label: '群体档案', path: '/groups' },
-        { label: '物种名录', path: '/species' },
-        { label: '点位维护', path: '/points' },
-        { label: '巡查记录', path: '/patrols' },
-      ]"
-    />
+    <SectionTabs :items="ARCHIVE_TABS" />
 
-    <PageState :loading="loading" :error="errorText" :empty="!animal" empty-text="档案不存在或已被合并">
+    <PageState :loading="loading" :error="errorText" :empty="!animal">
       <template v-if="animal">
         <div v-if="code !== animal.code" class="notice" style="margin-bottom: 14px">
-          编号 <span class="mono">{{ code }}</span> 是已并入的旧编号，当前展示主档案
+          编号 <span class="mono">{{ code }}</span> 已并入，当前为主档案
           <span class="mono">{{ animal.code }}</span>。
         </div>
 
         <div class="detail-top">
-          <PanelCard title="档案概览" :more="`${animal.code}`">
+          <PanelCard title="档案概览">
             <div class="profile">
               <div class="profile-cover">
                 <AuthImage :file-id="fileIdFromUrl(animal.coverUrl)" :alt="animal.name ?? animal.code" fit="cover" />
@@ -154,7 +196,7 @@ onMounted(() => {
                 <div class="tag-row">
                   <span class="tag gray">{{ categoryLabel(animal.category) }}</span>
                   <span class="tag gray">{{ genderLabel(animal.gender) }}</span>
-                  <span class="tag gray">{{ animal.color }}</span>
+                  <span class="tag gray">{{ colorLabel(animal.color) }}</span>
                   <span class="tag" :class="{ gray: !animal.neutered }">{{ animal.neutered ? '已绝育' : '未绝育' }}</span>
                   <span class="tag" :class="{ gray: !animal.adopted }">{{ animal.adopted ? '已认养' : '未认养' }}</span>
                 </div>
@@ -166,7 +208,7 @@ onMounted(() => {
             </div>
           </PanelCard>
 
-          <PanelCard title="照护坐标" more="字段只展示，不生成推断">
+          <PanelCard title="照护坐标">
             <div class="info-grid single">
               <div class="info">
                 <div class="k">常驻点位</div>
@@ -197,13 +239,13 @@ onMounted(() => {
           </PanelCard>
         </div>
 
-        <HealthRecordPanel :code="animal.code" :editable="auth.isAdmin" />
+        <HealthRecordPanel :code="animal.code" :editable="auth.isAnimalAdmin" />
 
         <AnimalVisitPanel :code="animal.code" />
 
         <CommentPanel biz-type="ANIMAL" :biz-id="animal.code" />
 
-        <PanelCard v-if="auth.hasRole('ANIMAL_ADMIN')" title="状态时间线" :more="`共 ${statusHistory.length} 条`">
+        <PanelCard v-if="auth.hasRole('ANIMAL_ADMIN')" title="状态时间线">
           <div v-if="statusHistoryError" class="notice">{{ statusHistoryError }}</div>
           <div v-else-if="!statusHistory.length" class="muted empty-line">暂无状态迁移记录</div>
           <div v-else class="status-timeline">
@@ -221,12 +263,10 @@ onMounted(() => {
               </div>
             </div>
           </div>
-          <div class="footnote" style="text-align: left">
-            来源：GET /animals/{code}/status-history，仅 ANIMAL_ADMIN 可见；迁移原因不可为空。
-          </div>
+
         </PanelCard>
 
-        <PanelCard v-if="auth.isAdmin" title="字段级变更历史" :more="`共 ${history.length} 条`">
+        <PanelCard v-if="auth.isAdmin" title="字段级变更历史">
           <div v-if="historyError" class="notice">{{ historyError }}</div>
           <div v-else-if="!history.length" class="muted empty-line">暂无变更记录</div>
           <div v-else class="table-wrap history-table">
@@ -253,9 +293,7 @@ onMounted(() => {
               </tbody>
             </table>
           </div>
-          <div class="footnote" style="text-align: left">
-            来源：GET /animals/{code}/history，仅 ANIMAL_ADMIN / SYSTEM_ADMIN 可见。
-          </div>
+
         </PanelCard>
       </template>
     </PageState>
@@ -264,6 +302,31 @@ onMounted(() => {
     <AnimalStatusDialog v-model="statusVisible" :animal="animal" @saved="afterSaved" />
     <AnimalMergeDialog v-model="mergeVisible" :animal="animal" @saved="afterSaved" />
     <AnimalQrDialog v-model="qrVisible" :animal="animal" />
+
+    <el-dialog v-model="applyVisible" title="申请领养离校" width="460px">
+      <el-form label-position="top">
+        <el-form-item label="监护人同意（须已取得监护人同意）">
+          <el-checkbox v-model="applyForm.guardianConsent">我已取得监护人同意，可长期照料</el-checkbox>
+        </el-form-item>
+        <el-form-item label="居住说明（住房条件、家庭情况等）" required>
+          <el-input
+            v-model="applyForm.housingNote"
+            type="textarea"
+            :rows="4"
+            maxlength="500"
+            show-word-limit
+            placeholder="请说明居住条件与照料安排"
+          />
+        </el-form-item>
+        <el-form-item label="联系方式" required>
+          <el-input v-model="applyForm.contact" maxlength="64" placeholder="手机号或常用联系方式" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="applyVisible = false">取消</el-button>
+        <el-button type="primary" :loading="applyBusy" @click="submitApply">提交申请</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 

@@ -39,13 +39,13 @@ public class TnrController {
     }
 
     @PostMapping
-    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<TnrTaskView> create(@RequestBody TnrCreateRequest request) {
         return Result.ok(service.create(request.toCommand(), AuthContext.require().id()));
     }
 
     @PutMapping("/{no}/node")
-    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<TnrTaskView> advance(@PathVariable String no,
                                        @RequestBody TnrNodeRequest request) {
         return Result.ok(service.advance(no, request.toCommand(), AuthContext.require().id()));

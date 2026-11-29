@@ -23,7 +23,6 @@
   --chip: #f2f6f3;
   --hover: #f7faf8;
   --table-head: #f0f5f2;
-  --hero: linear-gradient(120deg, #eef5ef, #fbfdf8);
 
   --radius: 14px;
   --radius-sm: 9px;
@@ -150,16 +149,14 @@ p {
 }
 
 .brand-mark {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 5px;
   border-radius: var(--radius-sm);
   background: var(--accent);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 19px;
-  font-weight: 700;
+  object-fit: contain;
+  display: block;
   flex: 0 0 auto;
 }
 
@@ -169,23 +166,6 @@ p {
   letter-spacing: 0.5px;
   line-height: 1.3;
   font-family: var(--head);
-}
-
-.brand small {
-  display: block;
-  color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0.2px;
-}
-
-.theme-tag {
-  margin: 0 8px;
-  padding: 8px 10px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-radius: var(--radius-sm);
-  font-size: 12px;
-  font-weight: 600;
 }
 
 nav {
@@ -223,19 +203,11 @@ nav {
   color: var(--ink);
 }
 
+/* 选中只靠底色、字色与字重，不再画左侧深绿边线 */
 .nav-item.active {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-
-.side-foot {
-  margin-top: auto;
-  padding: 10px 8px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 11px;
 }
 
 .main {
@@ -302,40 +274,20 @@ nav {
   margin: 0 auto;
 }
 
-/* ---------- 通用块 ---------- */
-.hero {
-  position: relative;
-  overflow: hidden;
-  background: var(--hero);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 24px 26px;
-  margin-bottom: 20px;
+/* ---------- 页头 ---------- */
+.page-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
   gap: 20px;
-  box-shadow: var(--shadow);
+  margin-bottom: 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
 }
 
-.hero:after {
-  content: '青';
-  position: absolute;
-  right: 26px;
-  top: -30px;
-  font-size: 120px;
-  color: rgba(47, 107, 87, 0.06);
-  font-family: 'SimSun', serif;
-  pointer-events: none;
-}
-
-.hero h1 {
-  margin-bottom: 6px;
-}
-
-.hero p {
-  color: var(--muted);
-  font-size: 13px;
+.page-head h1 {
+  font-size: 22px;
+  letter-spacing: 0;
 }
 
 .metrics {
@@ -382,6 +334,13 @@ nav {
   margin-bottom: 16px;
 }
 
+/* 网格子项默认 min-width:auto 会把表格的 min-content 当成列宽，长表头/固定列
+   能把整页横向撑开；显式归零后列宽回到容器内，表格自己横向滚动。 */
+.grid2 > *,
+.grid3 > * {
+  min-width: 0;
+}
+
 /* 两块内容高度差很大时用：卡片保持自然高度，不被拉伸出大片空白 */
 .grid2.align-start {
   align-items: start;
@@ -410,9 +369,15 @@ nav {
   gap: 10px;
 }
 
-.card-head .more {
-  color: var(--muted);
-  font-size: 12px;
+/* 卡片标题不参与压缩：extra 里的控件宽度再大，也不许把标题拆成两行 */
+.card-head h2 {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.card-head > .select {
+  width: auto;
+  min-width: 150px;
 }
 
 .list {
@@ -490,11 +455,11 @@ nav {
   color: var(--muted);
 }
 
-.footnote {
-  margin-top: 16px;
-  color: var(--muted);
+/* 状态行：只放动态事实（已发至哪个邮箱、剩余多少秒），不放解释 */
+.state-line {
   font-size: 12px;
-  text-align: center;
+  color: var(--muted);
+  margin-bottom: 12px;
 }
 
 /* ---------- 按钮 ---------- */
@@ -589,6 +554,11 @@ nav {
   min-width: 220px;
 }
 
+.toolbar .result-count {
+  margin-left: auto;
+  font-size: 12px;
+}
+
 .textarea {
   min-height: 96px;
   resize: vertical;
@@ -678,6 +648,14 @@ table.native tbody tr:hover {
   color: var(--muted);
 }
 
+/* 计数：待办右侧的数字与说明文字分离，扫视时先看到数量 */
+.count {
+  min-width: 28px;
+  text-align: right;
+  font-size: 14px;
+  color: var(--ink);
+}
+
 .progress {
   height: 8px;
   border-radius: 999px;
@@ -697,67 +675,15 @@ table.native tbody tr:hover {
 }
 
 /* ---------- 登录页 ---------- */
+/* .auth / .auth-card 供 404 等单页提示复用 */
 .auth {
   min-height: 100vh;
-  display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  background: var(--bg);
-}
-
-.auth-side {
-  background: var(--hero);
-  border-right: 1px solid var(--line);
-  padding: 54px 56px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  position: relative;
-  overflow: hidden;
-}
-
-.auth-side:after {
-  content: '青';
-  position: absolute;
-  right: 40px;
-  bottom: -60px;
-  font-size: 260px;
-  color: rgba(47, 107, 87, 0.06);
-  font-family: 'SimSun', serif;
-}
-
-.auth-side h1 {
-  font-size: 34px;
-  line-height: 1.35;
-  margin: 26px 0 12px;
-}
-
-.auth-side p {
-  color: var(--muted);
-  max-width: 420px;
-}
-
-.auth-points {
-  list-style: none;
-  padding: 0;
-  margin: 26px 0 0;
-  display: grid;
-  gap: 10px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.auth-points li::before {
-  content: '·';
-  color: var(--accent);
-  font-weight: 700;
-  margin-right: 8px;
-}
-
-.auth-main {
-  display: flex;
   align-items: center;
   justify-content: center;
   padding: 40px 24px;
+  background: var(--bg);
 }
 
 .auth-card {
@@ -770,51 +696,378 @@ table.native tbody tr:hover {
   padding: 28px 28px 24px;
 }
 
-.auth-tabs {
+/* 摊开的册子：左封面、右登记页，整页背景是檐上猫原片 */
+.login-page {
+  --book-ink: #1b352c;
+  --book-paper: #f8f5ec;
+  --book-line: #e2dcc9;
+  --book-seal: #b5574a;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 100vh;
   display: flex;
-  gap: 6px;
-  background: var(--chip);
-  border-radius: var(--radius-sm);
-  padding: 4px;
-  margin-bottom: 20px;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 24px;
+  background: #e8eee4;
 }
 
-.auth-tabs button {
-  flex: 1;
-  border: 0;
+/* 原片铺满视口再虚化：留出屋檐轮廓，只当氛围层，册子仍是主体 */
+.login-page::before {
+  content: '';
+  position: absolute;
+  inset: -32px;
+  z-index: -1;
+  background: url('../assets/login-bg.jpg') center 30% / cover no-repeat;
+  filter: blur(10px) saturate(0.5) brightness(1.6);
+  opacity: 0.5;
+}
+
+/* 四角压暗，让米白书页干净地浮出来 */
+.login-page::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(120% 92% at 50% 42%, rgba(20, 34, 28, 0.04), rgba(20, 34, 28, 0.16) 78%);
+}
+
+.login-book {
+  width: min(1056px, 100%);
+  /* 高度固定：登录与注册是同一本书的两页，切换时外框不伸缩 */
+  height: min(648px, calc(100vh - 64px));
+  display: grid;
+  grid-template-columns: 420px minmax(0, 1fr);
   background: transparent;
-  padding: 8px 0;
-  border-radius: 7px;
+  border-radius: 18px;
+  overflow: hidden;
+  /* 玻璃面板：一圈高光描边 + 柔和外影，托在虚化背景之上 */
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.55),
+    0 26px 60px -28px rgba(42, 80, 65, 0.3), 0 8px 20px -12px rgba(42, 80, 65, 0.16);
+}
+
+.login-cover {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 30px 32px;
+  background: var(--book-ink);
+  box-shadow: inset 0 0 0 1px rgba(238, 233, 221, 0.14);
+}
+
+.cover-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1) contrast(1.02) brightness(1.02);
+}
+
+.cover-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(27, 53, 44, 0.04) 0%, rgba(27, 53, 44, 0.14) 46%, rgba(27, 53, 44, 0.34) 100%);
+}
+
+.cover-seal {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--book-seal);
+  color: var(--book-seal);
+  font-family: 'Songti SC', 'STSong', 'SimSun', serif;
+  font-size: 10px;
+  line-height: 1.25;
+  transform: rotate(-3deg);
+}
+
+.cover-seal i {
+  font-style: normal;
+  display: block;
+}
+
+.form-title {
+  margin: 0 0 20px;
+  font-family: 'KaiTi', 'STKaiti', 'Kaiti SC', '楷体', 'kai', serif;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.3;
+  /* 居中时字距会在末字后多留一格，缩进半格把视觉重心拉回正中 */
+  text-align: center;
+  text-indent: 0.1em;
+  letter-spacing: 0.2em;
+  color: #1f3129;
+}
+
+/* 顶部对齐而非居中：书名与标签的 y 坐标由 padding 决定，切换模式时零位移 */
+.login-main {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 40px 56px;
+  overflow-y: auto;
+  /* 玻璃拟态：半透明高光渐变 + 强模糊，背后照片只留光影 */
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.4) 46%,
+    rgba(255, 255, 255, 0.52) 100%);
+  backdrop-filter: blur(26px) saturate(1.18) brightness(1.12);
+  -webkit-backdrop-filter: blur(26px) saturate(1.18) brightness(1.12);
+  border-left: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 1px 0 0 rgba(255, 255, 255, 0.22);
+}
+
+.login-form {
+  width: 100%;
+  max-width: 372px;
+}
+
+/* 不支持磨砂玻璃时退回不透明纸页，避免字形压在照片上 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .login-main {
+    background: linear-gradient(90deg, rgba(27, 53, 44, 0.07), rgba(27, 53, 44, 0) 34px),
+      var(--book-paper);
+  }
+}
+
+.auth-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 30px;
+  margin-bottom: 18px;
+}
+
+/* 两个标签固定同宽、各带底线；文字在框内居中，与底线同一中轴 */
+.auth-tabs button {
+  width: 84px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.45);
+  background: transparent;
+  padding: 0 0 10px;
+  font-size: 15px;
+  text-align: center;
+  color: #7a847b;
   cursor: pointer;
-  color: var(--muted);
+  transition: color 0.15s;
 }
 
 .auth-tabs button.on {
-  background: var(--panel);
-  color: var(--accent);
-  font-weight: 600;
-  box-shadow: 0 1px 4px rgba(42, 80, 65, 0.08);
+  border-bottom: 2px solid var(--accent);
+  padding-bottom: 9px;
+  color: var(--book-ink);
 }
 
-.auth-foot {
-  margin-top: 14px;
-  font-size: 12px;
-  color: var(--muted);
-  text-align: center;
+.login-form .field {
+  margin-bottom: 12px;
 }
 
-.demo-accounts {
-  margin-top: 16px;
+/* 注册表单并排字段：单列六行会把册页撑高 180px，两列压回同一册高 */
+.login-form .field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+
+.login-form .field-row .field {
+  margin-bottom: 10px;
+}
+
+.login-form .field-row .span2 {
+  grid-column: 1 / -1;
+}
+
+.login-form .field-error {
+  margin-top: 3px;
+}
+
+.login-form .field label {
   font-size: 12px;
-  color: var(--muted);
-  background: var(--chip);
-  border-radius: var(--radius-sm);
+  letter-spacing: 0.08em;
+  color: #6f7970;
+}
+
+.login-form .input {
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.52);
+  background: rgba(255, 255, 255, 0.62);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  color: var(--book-ink);
+}
+
+.login-form textarea.input {
+  height: auto;
+  min-height: 96px;
   padding: 10px 12px;
-  line-height: 1.9;
 }
 
-.demo-accounts b {
-  color: var(--ink);
+.login-form .input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(47, 107, 87, 0.1);
+}
+
+.login-submit {
+  width: 100%;
+  height: 44px;
+  margin-top: 2px;
+  border-radius: 6px;
+  letter-spacing: 0.12em;
+}
+
+/* 主操作与返回并排，省下一整行，长表单才塞得进固定册页 */
+.login-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.login-actions .btn {
+  height: 44px;
+  border-radius: 6px;
+}
+
+.login-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: #4c5b54;
+}
+
+.login-links button {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 13px;
+  color: #4c5b54;
+  cursor: pointer;
+}
+
+.login-links button:hover {
+  color: var(--accent);
+}
+
+.login-links i {
+  font-style: normal;
+  opacity: 0.45;
+}
+
+.login-demo {
+  margin-top: 26px;
+  padding-top: 16px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.42);
+}
+
+.demo-label {
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  color: #4c5b54;
+  margin-bottom: 4px;
+}
+
+.login-demo button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.24);
+  background: transparent;
+  font-size: 13px;
+  color: var(--book-ink);
+  cursor: pointer;
+}
+
+.login-demo button:hover {
+  color: var(--accent);
+}
+
+.login-demo button b {
+  font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: #4c5b54;
+}
+
+.code-line {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--book-line);
+  border-radius: 6px;
+  background: #fbf8ef;
+  font-size: 13px;
+  color: #6f7970;
+}
+
+.code-line b {
+  color: var(--book-ink);
+  letter-spacing: 0.12em;
+}
+
+@media (max-width: 940px) {
+  .login-page {
+    padding: 0;
+    align-items: stretch;
+  }
+
+  .login-book {
+    width: 100%;
+    height: 100vh;
+    min-height: 100vh;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .login-cover {
+    display: block;
+    height: 128px;
+    padding: 0;
+  }
+
+  .cover-photo {
+    object-position: 55% 30%;
+  }
+
+  .cover-seal {
+    position: absolute;
+    right: 18px;
+    bottom: 16px;
+    width: 32px;
+    height: 32px;
+    font-size: 9px;
+  }
+
+  .login-main {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 30px 20px 40px;
+    background: var(--book-paper);
+  }
+
+  .login-form {
+    max-width: 420px;
+    margin: 0 auto;
+  }
+
+  .form-title {
+    font-size: 21px;
+    margin-bottom: 22px;
+  }
 }
 
 /* ---------- 个人中心 ---------- */
@@ -862,8 +1115,183 @@ table.native tbody tr:hover {
 }
 
 /* ---------- Element Plus 细节统一 ---------- */
+/* 组件库按钮与原生 .btn 同一尺寸、同一圆角，避免同页出现两种按钮高度。 */
 .el-button {
+  height: 36px;
+  padding: 0 15px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.el-button--small {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.el-button--primary {
+  --el-button-bg-color: var(--accent);
+  --el-button-border-color: var(--accent);
+  --el-button-hover-bg-color: #3b7d67;
+  --el-button-hover-border-color: #3b7d67;
+}
+
+.el-button--primary.is-plain {
+  --el-button-bg-color: var(--accent-soft);
+  --el-button-border-color: var(--accent-soft);
+  --el-button-text-color: var(--accent);
+}
+
+.el-button--default {
+  --el-button-border-color: var(--line);
+  --el-button-hover-bg-color: var(--hover);
+  --el-button-hover-border-color: var(--accent-2);
+  --el-button-hover-text-color: var(--accent);
+}
+
+.el-button.is-text {
+  height: 32px;
+  padding: 0 10px;
+  color: var(--accent);
+}
+
+/* Element 表格与原生 table.native 共用同一套表头、行距、边框和阴影。 */
+.el-table {
+  --el-table-border-color: var(--line);
+  --el-table-header-bg-color: var(--table-head);
+  --el-table-header-text-color: var(--muted);
+  --el-table-row-hover-bg-color: var(--hover);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  font-size: 13px;
+}
+
+.el-table th.el-table__cell {
+  font-weight: 600;
+  padding: 9px 0;
+}
+
+.el-table td.el-table__cell {
+  padding: 9px 0;
+}
+
+.el-table .cell {
+  padding: 0 14px;
+  line-height: 1.7;
+}
+
+.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background: #fbfcfb;
+}
+
+/* 状态标签与全站 .tag 同形：胶囊、无边框、11px。 */
+.el-tag {
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  line-height: 20px;
+}
+
+.el-tag--warning {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.el-tag--danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.el-tag--info {
+  background: var(--chip);
+  color: var(--muted);
+}
+
+.el-tag--success {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* 页内页签与 SectionTabs 同一胶囊外观，去掉 Element 默认下划线。 */
+.el-tabs__header {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 14px;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.el-tabs__nav-wrap::after {
+  display: none;
+}
+
+.el-tabs__nav {
+  gap: 4px;
+}
+
+.el-tabs__item {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.el-tabs__item.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.el-tabs__active-bar {
+  display: none;
+}
+
+.el-dropdown-menu {
   font-family: var(--font);
+}
+
+/* 头像下拉：与全站同字体、同字号、同色，避免落到浏览器默认衬线 */
+.user-menu.el-popper {
+  min-width: 128px;
+  padding: 6px;
+  border-color: var(--line);
+  border-radius: var(--radius-sm);
+  font-family: var(--font);
+  box-shadow: 0 10px 26px -14px rgba(42, 80, 65, 0.28), var(--shadow);
+}
+
+.user-menu .el-dropdown-menu {
+  padding: 0;
+}
+
+.user-menu .el-dropdown-menu__item {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 34px;
+  color: var(--ink);
+}
+
+.user-menu .el-dropdown-menu__item:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.user-menu .el-dropdown-menu__item--divided {
+  margin-top: 4px;
+  border-top-color: var(--line);
 }
 
 .el-table {
@@ -891,6 +1319,33 @@ table.native tbody tr:hover {
   border-radius: var(--radius);
 }
 
+/* 全站模态框统一垂直居中：默认贴在顶部 15vh 太靠上。
+   视口不够高时对话框限高、正文内部滚动，不会把标题栏顶出屏幕。 */
+.el-overlay-dialog {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.el-overlay-dialog .el-dialog {
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 64px);
+  margin: 0 auto;
+}
+
+.el-overlay-dialog .el-dialog__header,
+.el-overlay-dialog .el-dialog__footer {
+  flex: 0 0 auto;
+}
+
+.el-overlay-dialog .el-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
 .el-pagination {
   --el-pagination-button-bg-color: transparent;
   justify-content: flex-end;
@@ -915,11 +1370,19 @@ table.native tbody tr:hover {
   }
 
   .brand b,
-  .brand small,
-  .theme-tag,
-  .nav-item span + span,
-  .side-foot {
+  .nav-item span + span {
     display: none;
+  }
+
+  .brand {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    padding: 4px;
   }
 
   .nav-item {
@@ -934,13 +1397,5 @@ table.native tbody tr:hover {
   .grid3,
   .info-grid {
     grid-template-columns: 1fr;
-  }
-
-  .auth {
-    grid-template-columns: 1fr;
-  }
-
-  .auth-side {
-    display: none;
   }
 }

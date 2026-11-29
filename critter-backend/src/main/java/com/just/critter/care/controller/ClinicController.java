@@ -32,7 +32,7 @@ public class ClinicController {
     }
 
     @PostMapping
-    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<ClinicView> create(@RequestBody ClinicCreateRequest request) {
         return Result.ok(clinicService.create(request.toCommand(), AuthContext.require().id()));
     }

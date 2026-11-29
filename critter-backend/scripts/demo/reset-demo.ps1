@@ -27,9 +27,13 @@ param(
 $ErrorActionPreference = 'Stop'
 $backendRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $sqlFile = Join-Path $backendRoot 'demo\qywl-demo.sql'
+$supplementFile = Join-Path $PSScriptRoot 'seed-supplement.sql'
 
 if (-not (Test-Path $sqlFile)) {
     throw "找不到演示 SQL：$sqlFile；请先运行 python scripts/demo/generate_demo_data.py"
+}
+if (-not (Test-Path $supplementFile)) {
+    throw "找不到补充演示 SQL：$supplementFile"
 }
 if (-not (Test-Path $Mysql)) {
     throw "找不到 mysql 客户端：$Mysql"
@@ -48,6 +52,15 @@ $env:MYSQL_PWD = $Password
 try {
     $sql = Get-Content -Raw -Encoding UTF8 $sqlFile
     $sql | & $Mysql `
+        "--user=$User" `
+        '--host=127.0.0.1' `
+        '--port=3306' `
+        '--default-character-set=utf8mb4' `
+        "--database=$Database"
+
+    Write-Host '导入补充演示数据（留言 / 关注 / 巡查 / TNR 节点 / 申请 / 日志等）...'
+    $supplement = Get-Content -Raw -Encoding UTF8 $supplementFile
+    $supplement | & $Mysql `
         "--user=$User" `
         '--host=127.0.0.1' `
         '--port=3306' `

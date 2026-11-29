@@ -1,7 +1,10 @@
 package com.just.critter.service.auth;
 
 import com.just.critter.config.CritterProperties;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.just.critter.controller.dto.AuthDtos;
+import com.just.critter.domain.model.BaseRoster;
 import com.just.critter.domain.model.SysUser;
 import com.just.critter.mapper.RosterMapper;
 import com.just.critter.mapper.SysUserMapper;
@@ -15,6 +18,8 @@ import com.just.critter.support.log.AuditLogService;
 import com.just.critter.support.security.AesCipher;
 import com.just.critter.support.security.JwtService;
 import com.just.critter.support.security.PasswordHasher;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,6 +32,8 @@ import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -52,6 +59,8 @@ class PasswordResetTest {
     private AuditLogService audit;
     @Mock
     private RolePermissionService rolePermissions;
+    @Mock
+    private VerificationMailService verificationMail;
 
     private final KeyValueStore store = new MemoryKeyValueStore();
     private final PasswordHasher hasher = new PasswordHasher();
@@ -59,6 +68,13 @@ class PasswordResetTest {
 
     private AuthService service;
     private SysUser student;
+
+    @BeforeAll
+    static void initTableInfo() {
+        MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
+        TableInfoHelper.initTableInfo(assistant, SysUser.class);
+        TableInfoHelper.initTableInfo(assistant, BaseRoster.class);
+    }
 
     @BeforeEach
     void setUp() {
@@ -68,7 +84,7 @@ class PasswordResetTest {
         properties.getLogin().setMaxFailures(5);
         properties.getLogin().setLockSeconds(600);
         service = new AuthService(users, userRoles, roster, hasher, new AesCipher(properties), jwt,
-                store, audit, properties, rolePermissions);
+                store, audit, properties, rolePermissions, verificationMail);
 
         student = new SysUser();
         student.setId(1001L);
@@ -92,6 +108,7 @@ class PasswordResetTest {
         assertThat(response.codeTtlSeconds()).isEqualTo(300);
         assertThat(response.devCode()).hasSize(6);
         assertThat(store.get("pwd:code:2023019001")).contains(response.devCode());
+        verify(verificationMail).sendResetCode(eq(student.getEmail()), anyString());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.just.critter.message;
 
+import com.just.critter.message.service.MessageCategoryCount;
 import com.just.critter.message.repository.MessageRepository;
 import com.just.critter.message.service.MessageQueryService;
 import com.just.critter.message.service.MessageRecord;
@@ -93,6 +94,22 @@ class MessageQueryServiceTests {
         assertThat(counts.donationProgress()).isZero();
         assertThat(counts.adoptionExpiry()).isZero();
         verify(messages).countUnreadByType(USER_ID, since);
+    }
+
+    @Test
+    @DisplayName("分类总条数：包含已读消息，与未读数分开统计")
+    void totalsIncludeReadMessages() {
+        LocalDateTime since = LocalDateTime.of(2026, 11, 21, 12, 0).minusDays(180);
+        when(messages.countByType(eq(USER_ID), eq(since))).thenReturn(List.of(
+                new MessageTypeCount("ORDER_PROGRESS", 7L),
+                new MessageTypeCount("APPROVAL_RESULT", 4L)));
+
+        MessageCategoryCount totals = service.totals(USER_ID);
+
+        assertThat(totals.orderProgress()).isEqualTo(7L);
+        assertThat(totals.approvalResult()).isEqualTo(4L);
+        assertThat(totals.healthReminder()).isZero();
+        verify(messages).countByType(USER_ID, since);
     }
 
     @Test

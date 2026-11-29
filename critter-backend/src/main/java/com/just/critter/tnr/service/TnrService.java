@@ -6,6 +6,7 @@ import com.just.critter.support.api.PageQuery;
 import com.just.critter.support.api.PageResult;
 import com.just.critter.support.exception.BusinessException;
 import com.just.critter.support.exception.ErrorCode;
+import com.just.critter.support.exception.FieldErrorItem;
 import com.just.critter.tnr.repository.TnrRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +15,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -60,7 +62,8 @@ public class TnrService {
         TnrWrite write = new TnrWrite(tnrNo, animalId, TnrStage.CATCH, handlerId,
                 occurredAt, fileIds, trimToNull(command.note()), now, actorId);
         TnrNodeWrite node = new TnrNodeWrite(tnrNo, TnrStage.CATCH, handlerId,
-                occurredAt, fileIds, trimToNull(command.note()), now, actorId);
+                occurredAt, fileIds, trimToNull(command.note()),
+                null, null, null, null, now, actorId);
 
         if (tnr.insertTask(write) != 1 || tnr.insertNode(node) != 1) {
             throw new BusinessException(50002, "TNR 任务写入失败");
@@ -91,6 +94,9 @@ public class TnrService {
             throw new BusinessException(ErrorCode.SURGERY_PHOTO_MISSING,
                     Map.of("tnrNo", no, "reason", "手术节点必须上传术前照片"));
         }
+        if (target == TnrStage.SURGERY) {
+            validateSurgery(command);
+        }
 
         LocalDateTime occurredAt = toLocal(command.occurredAt());
         if (!occurredAt.isAfter(task.occurredAt())) {
@@ -104,7 +110,8 @@ public class TnrService {
         LocalDateTime now = LocalDateTime.now(clock);
 
         TnrNodeWrite node = new TnrNodeWrite(no, target, handlerId, occurredAt,
-                fileIds, note, now, actorId);
+                fileIds, note, trimToNull(command.procedure()), trimToNull(command.hospital()),
+                trimToNull(command.earTag()), command.observationUntil(), now, actorId);
         if (tnr.updateTask(no, node) != 1 || tnr.insertNode(node) != 1) {
             throw new BusinessException(50002, "TNR 节点写入失败");
         }
@@ -170,6 +177,19 @@ public class TnrService {
         checkFiles(command.fileIds());
     }
 
+    private void validateSurgery(TnrNodeCommand command) {
+        List<FieldErrorItem> errors = new ArrayList<>();
+        if (isBlank(command.procedure())) {
+            errors.add(new FieldErrorItem("procedure", "请填写术式"));
+        }
+        if (isBlank(command.hospital())) {
+            errors.add(new FieldErrorItem("hospital", "请填写医院/机构"));
+        }
+        if (!errors.isEmpty()) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID.getCode(), "手术记录信息不完整", errors);
+        }
+    }
+
     private void positiveHandler(Long handlerId) {
         if (handlerId != null && handlerId <= 0) {
             throw invalid("handlerId");
@@ -221,12 +241,14 @@ public class TnrService {
 
     private TnrNodeView toNodeView(TnrNodeRecord record) {
         return new TnrNodeView(record.stage(), record.handlerId(), record.handlerName(),
-                record.occurredAt(), record.note(), record.fileIds());
+                record.occurredAt(), record.note(), record.fileIds(),
+                record.procedure(), record.hospital(), record.earTag(), record.observationUntil());
     }
 
     private TnrNodeView nodeView(TnrNodeWrite write, String handlerName) {
         return new TnrNodeView(write.stage(), write.handlerId(), handlerName,
-                write.occurredAt(), write.note(), write.fileIds());
+                write.occurredAt(), write.note(), write.fileIds(),
+                write.procedure(), write.hospital(), write.earTag(), write.observationUntil());
     }
 
     private LocalDateTime toLocal(OffsetDateTime value) {

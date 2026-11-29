@@ -6,6 +6,7 @@ import { BizError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import PageHero from '@/components/PageHero.vue'
 import SectionTabs from '@/components/SectionTabs.vue'
+import { ARCHIVE_TABS } from '@/constants/navigation'
 import PanelCard from '@/components/PanelCard.vue'
 import PageState from '@/components/PageState.vue'
 import PhotoUploader from '@/components/PhotoUploader.vue'
@@ -24,6 +25,7 @@ const loading = ref(false)
 const errorText = ref('')
 const submitting = ref(false)
 const uploading = ref(false)
+const createVisible = ref(false)
 
 const filter = reactive({ pointId: null as number | null, from: '', to: '' })
 const form = reactive({
@@ -95,6 +97,16 @@ async function load(): Promise<void> {
   }
 }
 
+function openCreate(): void {
+  form.pointId = null
+  form.patrolAt = nowLocal()
+  form.countEstimate = null
+  form.hasAnomaly = false
+  form.anomalyNote = ''
+  form.fileIds = []
+  createVisible.value = true
+}
+
 async function create(): Promise<void> {
   if (submitting.value || uploading.value) return
   if (!canSubmit.value) {
@@ -120,6 +132,7 @@ async function create(): Promise<void> {
     form.hasAnomaly = false
     form.countEstimate = null
     form.fileIds = []
+    createVisible.value = false
     await load()
   } catch (error) {
     ElMessage.error(error instanceof BizError ? error.message : '巡查登记失败')
@@ -167,70 +180,21 @@ onMounted(() => {
   <div>
     <PageHero
       title="巡查记录"
-      desc="巡查先留痕，再按需转目击；转目击选定群体后，群体最近目击与活动点位会同步更新。"
     >
       <template #actions>
         <button class="btn ghost" type="button" :disabled="loading" @click="load">刷新</button>
+        <button v-if="auth.isAnimalAdmin" class="btn" type="button" @click="openCreate">登记巡查</button>
       </template>
     </PageHero>
 
-    <SectionTabs
-      :items="[
-        { label: '个体档案', path: '/animals', matchPrefix: true },
-        { label: '群体档案', path: '/groups' },
-        { label: '物种名录', path: '/species' },
-        { label: '点位维护', path: '/points' },
-        { label: '巡查记录', path: '/patrols' },
-      ]"
-    />
+    <SectionTabs :items="ARCHIVE_TABS" />
 
-    <div v-if="!auth.isAdmin" class="notice" style="margin-bottom: 16px">
-      巡查登记与转目击需要动物管理员 / 系统管理员身份。
+    <div v-if="!auth.isAnimalAdmin" class="notice" style="margin-bottom: 16px">
+      需动物管理员权限
     </div>
 
-    <div class="patrol-layout">
-      <PanelCard title="登记巡查" more="FR-R-05">
-        <div class="form-grid">
-          <div class="field">
-            <label>巡查点位 <b>*</b></label>
-            <select v-model.number="form.pointId" class="select">
-              <option :value="null" disabled>请选择点位</option>
-              <option v-for="point in points" :key="point.id" :value="point.id">
-                {{ point.name }} · {{ point.area }}
-              </option>
-            </select>
-          </div>
-          <div class="field">
-            <label>巡查时间 <b>*</b></label>
-            <input v-model="form.patrolAt" class="input" type="datetime-local" />
-          </div>
-          <div class="field">
-            <label>目测数量</label>
-            <input v-model.number="form.countEstimate" class="input" type="number" min="1" placeholder="可空" />
-          </div>
-          <div class="field">
-            <label>异常</label>
-            <label class="switch-line">
-              <input v-model="form.hasAnomaly" type="checkbox" />
-              发现受伤、异常聚集等情况
-            </label>
-          </div>
-          <div v-if="form.hasAnomaly" class="field form-span-2">
-            <label>异常说明 <b>*</b></label>
-            <textarea v-model="form.anomalyNote" class="textarea" maxlength="255" placeholder="说明异常表现与建议处置" />
-          </div>
-          <div class="field form-span-2">
-            <label>现场照片</label>
-            <PhotoUploader v-model="form.fileIds" :max="6" biz-type="PATROL" @uploading="uploading = $event" />
-          </div>
-        </div>
-        <button class="btn" type="button" :disabled="submitting || uploading || !canSubmit" @click="create">
-          {{ submitting ? '登记中…' : '登记巡查' }}
-        </button>
-      </PanelCard>
-
-      <div>
-        <div class="toolbar">
+    <div>
+      <div class="toolbar">
           <select v-model.number="filter.pointId" class="select">
             <option :value="null">全部点位</option>
             <option v-for="point in points" :key="point.id" :value="point.id">{{ point.name }}</option>
@@ -238,12 +202,12 @@ onMounted(() => {
           <input v-model="filter.from" class="input" type="date" />
           <span class="muted">至</span>
           <input v-model="filter.to" class="input" type="date" />
-          <button class="btn sm" type="button" @click="load">筛选</button>
+          <button class="btn sm" type="button" @click="load">查询</button>
           <button class="btn sm ghost" type="button" @click="resetFilter">重置</button>
         </div>
 
-        <PageState :loading="loading" :error="errorText" :empty="!records.length" empty-text="所选区间没有巡查记录">
-          <PanelCard title="巡查流水" :more="`共 ${total} 条`">
+        <PageState :loading="loading" :error="errorText" :empty="!records.length">
+          <PanelCard title="巡查流水">
             <div class="table-wrap">
               <table class="native">
                 <thead>
@@ -276,7 +240,7 @@ onMounted(() => {
                       <button
                         class="btn sm ghost"
                         type="button"
-                        :disabled="Boolean(record.convertedSightingId) || !auth.isAdmin"
+                        :disabled="Boolean(record.convertedSightingId) || !auth.isAnimalAdmin"
                         @click="openConvert(record)"
                       >
                         转目击
@@ -289,13 +253,53 @@ onMounted(() => {
           </PanelCard>
         </PageState>
       </div>
-    </div>
+
+    <el-dialog v-model="createVisible" title="登记巡查" width="640px" append-to-body>
+      <div class="form-grid">
+        <div class="field">
+          <label>巡查点位 <b>*</b></label>
+          <select v-model.number="form.pointId" class="select">
+            <option :value="null" disabled>请选择点位</option>
+            <option v-for="point in points" :key="point.id" :value="point.id">
+              {{ point.name }} · {{ point.area }}
+            </option>
+          </select>
+        </div>
+        <div class="field">
+          <label>巡查时间 <b>*</b></label>
+          <input v-model="form.patrolAt" class="input" type="datetime-local" />
+        </div>
+        <div class="field">
+          <label>目测数量</label>
+          <input v-model.number="form.countEstimate" class="input" type="number" min="1" placeholder="可空" />
+        </div>
+        <div class="field">
+          <label>异常</label>
+          <label class="switch-line">
+            <input v-model="form.hasAnomaly" type="checkbox" />
+            发现受伤、异常聚集等情况
+          </label>
+        </div>
+        <div v-if="form.hasAnomaly" class="field form-span-2">
+          <label>异常说明 <b>*</b></label>
+          <textarea v-model="form.anomalyNote" class="textarea" maxlength="255" placeholder="说明异常表现与建议处置" />
+        </div>
+        <div class="field form-span-2">
+          <label>现场照片</label>
+          <PhotoUploader v-model="form.fileIds" :max="6" biz-type="PATROL" @uploading="uploading = $event" />
+        </div>
+      </div>
+      <template #footer>
+        <button class="btn ghost" type="button" @click="createVisible = false">取消</button>
+        <button class="btn" type="button" :disabled="submitting || uploading || !canSubmit" @click="create">
+          {{ submitting ? '登记中…' : '登记巡查' }}
+        </button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="convertVisible" title="巡查转目击" width="520px" append-to-body>
       <div class="dialog-note">
         巡查 #{{ converting?.id }} · {{ converting?.point?.name }} · {{ dateTime(converting?.patrolAt) }}
-        <br />
-        不填群体编号时生成 <span class="mono">UNASSIGNED</span> 待归属目击，可在群体档案页指派。
       </div>
       <div class="field">
         <label>目标群体编号（可空）</label>
@@ -311,13 +315,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.patrol-layout {
-  display: grid;
-  grid-template-columns: 380px minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -353,11 +350,5 @@ onMounted(() => {
 
 .small {
   font-size: 11px;
-}
-
-@media (max-width: 1100px) {
-  .patrol-layout {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

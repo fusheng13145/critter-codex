@@ -109,7 +109,10 @@ public class AnimalService {
             if (keyword != null) {
                 List<Long> aliasAnimalIds = aliases.selectAnimalIdsByAliasLike(keyword);
                 query.and(w -> {
-                    w.like(Animal::getCode, keyword).or().like(Animal::getFeatures, keyword);
+                    // 与输入框占位一致：编号 / 昵称 / 识别特征；别名另查。
+                    w.like(Animal::getCode, keyword)
+                            .or().like(Animal::getName, keyword)
+                            .or().like(Animal::getFeatures, keyword);
                     if (!aliasAnimalIds.isEmpty()) {
                         w.or().in(Animal::getId, aliasAnimalIds);
                     }
@@ -341,6 +344,7 @@ public class AnimalService {
                 animal.getStatus(),
                 Boolean.TRUE.equals(animal.getNeutered()),
                 Boolean.TRUE.equals(animal.getAdopted()),
+                animal.getFeatures(),
                 coverUrl(animal.getCoverFileId()),
                 toOffset(animal.getUpdatedAt()));
     }

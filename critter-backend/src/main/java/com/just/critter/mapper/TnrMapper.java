@@ -74,9 +74,11 @@ public interface TnrMapper extends BaseMapper<TnrTaskEntity> {
     @Insert("""
             INSERT INTO tnr_node
                 (tnr_no, stage, handler_id, occurred_at, file_ids, note,
+                 surgery_procedure, hospital, ear_tag, observation_until,
                  created_at, updated_at, created_by)
             VALUES
                 (#{tnrNo}, #{stage}, #{handlerId}, #{occurredAt}, #{fileIds}, #{note},
+                 #{procedure}, #{hospital}, #{earTag}, #{observationUntil},
                  #{createdAt}, #{updatedAt}, #{createdBy})
             """)
     int insertNode(TnrNodeEntity entity);
@@ -87,7 +89,11 @@ public interface TnrMapper extends BaseMapper<TnrTaskEntity> {
                    u.nickname AS handlerName,
                    n.occurred_at AS occurredAt,
                    n.note,
-                   n.file_ids AS fileIds
+                   n.file_ids AS fileIds,
+                   n.surgery_procedure AS `procedure`,
+                   n.hospital,
+                   n.ear_tag AS earTag,
+                   n.observation_until AS observationUntil
             FROM tnr_node n
             LEFT JOIN sys_user u ON u.id = n.handler_id
             WHERE n.tnr_no = #{tnrNo}

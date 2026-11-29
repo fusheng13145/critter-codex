@@ -1,5 +1,5 @@
 import { get, post, put } from './http'
-import type { UploadResult } from './types'
+import type { FileMeta, UploadResult } from './types'
 
 /** 附件：两步上传的第一步（先拿 fileId，再挂业务对象） */
 
@@ -43,9 +43,12 @@ export function fetchFilesForAudit(params: {
   return get<FileAuditPage>('/files', params)
 }
 
-/** 审核动作：PASS 在公开页上架，REJECT 立即下架 */
-export function auditFile(fileId: string, decision: 'PASS' | 'REJECT'): Promise<FileAuditItem> {
-  return put<FileAuditItem>(`/files/${fileId}/audit`, null, { decision })
+/** 审核动作：PASS 在公开页上架，REJECT/REJECTED 立即下架 */
+export function auditFile(
+  fileId: string,
+  decision: 'PASS' | 'REJECT' | 'REJECTED',
+): Promise<FileMeta> {
+  return put<FileMeta>(`/files/${fileId}/audit`, null, { decision })
 }
 
 /** 公开照片可直接给 <img src>，私有附件需带令牌（前端用 blob 方式取） */
@@ -53,3 +56,10 @@ export function fileContentUrl(fileId: string): string {
   return `/api/v1/files/${fileId}/content`
 }
 
+/** 素材审核队列（档案域素材审核页）：返回完整列表，不分页。 */
+export function fetchAuditQueue(params?: {
+  auditStatus?: string
+  bizType?: string
+}): Promise<FileMeta[]> {
+  return get<FileMeta[]>('/files/audit-queue', params)
+}

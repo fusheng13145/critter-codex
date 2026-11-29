@@ -4,10 +4,12 @@ import com.just.critter.domain.model.CommentEntity;
 import com.just.critter.domain.model.CommentRow;
 import com.just.critter.domain.model.FollowEntity;
 import com.just.critter.domain.model.FollowRow;
+import com.just.critter.domain.model.FollowSummaryRow;
 import com.just.critter.interaction.service.CommentRecord;
 import com.just.critter.interaction.service.CommentStatus;
 import com.just.critter.interaction.service.CommentWrite;
 import com.just.critter.interaction.service.FollowRecord;
+import com.just.critter.interaction.service.FollowSummaryRecord;
 import com.just.critter.interaction.service.FollowWrite;
 import com.just.critter.mapper.InteractionMapper;
 import org.springframework.stereotype.Repository;
@@ -103,6 +105,24 @@ public class MyBatisInteractionRepository implements InteractionRepository {
     @Override
     public int deleteFollow(long followId, long userId) {
         return mapper.deleteFollow(followId, userId);
+    }
+
+    @Override
+    public long countFollows(long userId) {
+        return mapper.countFollows(userId);
+    }
+
+    @Override
+    public List<FollowSummaryRecord> listFollows(long userId, long offset, int size) {
+        return mapper.listFollows(userId, offset, size).stream()
+                .map(row -> new FollowSummaryRecord(row.getId(), row.getBizType(), row.getBizId(),
+                        row.getTargetName(), row.getCreatedAt()))
+                .toList();
+    }
+
+    @Override
+    public List<Long> findFollowerIds(String bizType, String bizId) {
+        return mapper.findFollowerIds(bizType, bizId);
     }
 
     private CommentRecord toRecord(CommentRow row) {

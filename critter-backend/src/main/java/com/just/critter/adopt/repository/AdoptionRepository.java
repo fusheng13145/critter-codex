@@ -19,6 +19,8 @@ public interface AdoptionRepository {
 
     Optional<String> findActiveAdoptionNo(long animalId);
 
+    List<Long> findActiveOwnerUserIds(long animalId);
+
     long countActiveByUser(long userId);
 
     void save(AdoptionRecord record);

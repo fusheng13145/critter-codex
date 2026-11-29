@@ -1,5 +1,6 @@
 package com.just.critter.tnr.service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -13,6 +14,10 @@ public record TnrNodeWrite(
         LocalDateTime occurredAt,
         List<String> fileIds,
         String note,
+        String procedure,
+        String hospital,
+        String earTag,
+        LocalDate observationUntil,
         LocalDateTime createdAt,
         long createdBy) {
 }

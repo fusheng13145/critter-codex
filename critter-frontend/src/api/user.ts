@@ -1,5 +1,5 @@
 import { get, post, put } from './http'
-import type { ApplicationItem, LoginLogItem, PageData, Profile, UserListItem } from './types'
+import type { ApplicationItem, AppealView, LoginLogItem, PageData, Profile, UserListItem } from './types'
 
 /** 用户域（个人中心 P11 + 后台用户页 P10） */
 
@@ -9,6 +9,7 @@ export function fetchProfile(): Promise<Profile> {
 
 export function updateProfile(payload: {
   nickname: string
+  school?: string | null
   dept?: string | null
   phone?: string | null
 }): Promise<Profile> {
@@ -78,4 +79,18 @@ export function submitAppeal(payload: {
   contact?: string
 }): Promise<import('./types').AppealResponse> {
   return post('/users/me/appeals', payload)
+}
+
+/** 后台申诉队列（仅系统管理员）：可按状态过滤。 */
+export function fetchAppeals(status?: string): Promise<AppealView[]> {
+  return get<AppealView[]>('/users/appeals', status ? { status } : undefined)
+}
+
+/** 处置申诉：APPROVE 通过并解除禁用，REJECTED 驳回须填不少于 5 字理由。 */
+export function handleAppeal(
+  id: number,
+  decision: 'APPROVE' | 'REJECTED',
+  note?: string,
+): Promise<AppealView> {
+  return put<AppealView>(`/users/appeals/${id}`, { decision, note })
 }

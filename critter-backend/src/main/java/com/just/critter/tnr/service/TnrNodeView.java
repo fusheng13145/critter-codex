@@ -1,5 +1,6 @@
 package com.just.critter.tnr.service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -12,5 +13,9 @@ public record TnrNodeView(
         String handlerName,
         LocalDateTime occurredAt,
         String note,
-        List<String> fileIds) {
+        List<String> fileIds,
+        String procedure,
+        String hospital,
+        String earTag,
+        LocalDate observationUntil) {
 }

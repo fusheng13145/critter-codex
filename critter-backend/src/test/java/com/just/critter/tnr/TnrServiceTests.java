@@ -157,7 +157,7 @@ class TnrServiceTests {
         TnrTaskView result = service.advance("TNR20261120001", new TnrNodeCommand(
                 "TRANSPORT", HANDLER_ID,
                 OffsetDateTime.parse("2026-11-20T10:00:00+08:00"),
-                "送往合作医院", List.of()), ACTOR_ID);
+                "送往合作医院", List.of(), null, null, null, null), ACTOR_ID);
 
         assertThat(result.stage()).isEqualTo(TnrStage.TRANSPORT);
         assertThat(result.nodes()).hasSize(2);
@@ -177,7 +177,7 @@ class TnrServiceTests {
         assertThatThrownBy(() -> service.advance("TNR20261120001", new TnrNodeCommand(
                 "SURGERY", HANDLER_ID,
                 OffsetDateTime.parse("2026-11-20T11:00:00+08:00"),
-                null, List.of("F1")), ACTOR_ID))
+                null, List.of("F1"), null, null, null, null), ACTOR_ID))
                 .isInstanceOfSatisfying(BusinessException.class,
                         ex -> assertThat(ex.getCode()).isEqualTo(30402));
 
@@ -194,12 +194,66 @@ class TnrServiceTests {
         assertThatThrownBy(() -> service.advance("TNR20261120001", new TnrNodeCommand(
                 "SURGERY", HANDLER_ID,
                 OffsetDateTime.parse("2026-11-20T11:00:00+08:00"),
-                "绝育手术", List.of()), ACTOR_ID))
+                "绝育手术", List.of(), null, null, null, null), ACTOR_ID))
                 .isInstanceOfSatisfying(BusinessException.class,
                         ex -> assertThat(ex.getCode()).isEqualTo(30601));
 
         verify(tnr, never()).updateTask(any(), any());
         verify(tnr, never()).insertNode(any());
+    }
+
+    @Test
+    @DisplayName("推进节点：手术节点缺术式或医院返回 30301，不写库")
+    void rejectsSurgeryMissingProcedureOrHospital() {
+        when(tnr.findTask("TNR20261120001")).thenReturn(Optional.of(task(
+                TnrStage.TRANSPORT, LocalDateTime.of(2026, 11, 20, 10, 0))));
+
+        TnrNodeCommand missingProcedure = new TnrNodeCommand(
+                "SURGERY", HANDLER_ID,
+                OffsetDateTime.parse("2026-11-20T11:00:00+08:00"),
+                "绝育手术", List.of("F1"), null, "校园合作医院", null, null);
+        TnrNodeCommand missingHospital = new TnrNodeCommand(
+                "SURGERY", HANDLER_ID,
+                OffsetDateTime.parse("2026-11-20T11:00:00+08:00"),
+                "绝育手术", List.of("F1"), "公猫去势", null, null, null);
+
+        assertThatThrownBy(() -> service.advance("TNR20261120001", missingProcedure, ACTOR_ID))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        ex -> assertThat(ex.getCode()).isEqualTo(30301));
+        assertThatThrownBy(() -> service.advance("TNR20261120001", missingHospital, ACTOR_ID))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        ex -> assertThat(ex.getCode()).isEqualTo(30301));
+
+        verify(tnr, never()).updateTask(any(), any());
+        verify(tnr, never()).insertNode(any());
+    }
+
+    @Test
+    @DisplayName("推进节点：手术节点术式/医院/耳标/观察期落库并随节点回传")
+    void persistsSurgeryStructuredFields() {
+        LocalDate observationUntil = LocalDate.of(2026, 11, 27);
+        when(tnr.findTask("TNR20261120001")).thenReturn(Optional.of(task(
+                TnrStage.TRANSPORT, LocalDateTime.of(2026, 11, 20, 10, 0))));
+        when(tnr.findUserName(HANDLER_ID)).thenReturn(Optional.of("王医生"));
+        when(tnr.updateTask(any(), any())).thenReturn(1);
+        when(tnr.insertNode(any())).thenReturn(1);
+        when(tnr.findNodes("TNR20261120001")).thenReturn(List.of(
+                new TnrNodeRecord(TnrStage.SURGERY, HANDLER_ID, "王医生",
+                        LocalDateTime.of(2026, 11, 20, 11, 0), "绝育手术", List.of("F1"),
+                        "公猫去势", "校园合作医院", "L-2026-01", observationUntil)));
+
+        service.advance("TNR20261120001", new TnrNodeCommand(
+                "SURGERY", HANDLER_ID,
+                OffsetDateTime.parse("2026-11-20T11:00:00+08:00"),
+                "绝育手术", List.of("F1"),
+                "公猫去势", "校园合作医院", "L-2026-01", observationUntil), ACTOR_ID);
+
+        ArgumentCaptor<TnrNodeWrite> node = ArgumentCaptor.forClass(TnrNodeWrite.class);
+        verify(tnr).insertNode(node.capture());
+        assertThat(node.getValue().procedure()).isEqualTo("公猫去势");
+        assertThat(node.getValue().hospital()).isEqualTo("校园合作医院");
+        assertThat(node.getValue().earTag()).isEqualTo("L-2026-01");
+        assertThat(node.getValue().observationUntil()).isEqualTo(observationUntil);
     }
 
     @Test
@@ -219,7 +273,7 @@ class TnrServiceTests {
         TnrTaskView result = service.advance("TNR20261120001", new TnrNodeCommand(
                 "OBSERVE", HANDLER_ID,
                 OffsetDateTime.parse("2026-11-21T09:00:00+08:00"),
-                "观察期结束，恢复放归", List.of("F20261121001")), ACTOR_ID);
+                "观察期结束，恢复放归", List.of("F20261121001"), null, null, null, null), ACTOR_ID);
 
         assertThat(result.stage()).isEqualTo(TnrStage.OBSERVE);
         verify(tnr).markNeutered(eq(ANIMAL_ID), eq(LocalDate.of(2026, 11, 21)), any());
@@ -233,7 +287,7 @@ class TnrServiceTests {
         assertThatThrownBy(() -> service.advance("TNR20269999001", new TnrNodeCommand(
                 "TRANSPORT", HANDLER_ID,
                 OffsetDateTime.parse("2026-11-20T10:00:00+08:00"),
-                null, List.of()), ACTOR_ID))
+                null, List.of(), null, null, null, null), ACTOR_ID))
                 .isInstanceOfSatisfying(BusinessException.class,
                         ex -> assertThat(ex.getCode()).isEqualTo(30410));
 
@@ -249,7 +303,7 @@ class TnrServiceTests {
         assertThatThrownBy(() -> service.advance("TNR20261120001", new TnrNodeCommand(
                 "TRANSPORT", HANDLER_ID,
                 OffsetDateTime.parse("2026-11-19T10:00:00+08:00"),
-                null, List.of()), ACTOR_ID))
+                null, List.of(), null, null, null, null), ACTOR_ID))
                 .isInstanceOfSatisfying(BusinessException.class,
                         ex -> assertThat(ex.getCode()).isEqualTo(30301));
 
@@ -265,14 +319,14 @@ class TnrServiceTests {
         assertThatThrownBy(() -> service.advance("TNR20261120001", new TnrNodeCommand(
                 "UNKNOWN", HANDLER_ID,
                 OffsetDateTime.parse("2026-11-21T09:00:00+08:00"),
-                null, List.of()), ACTOR_ID))
+                null, List.of(), null, null, null, null), ACTOR_ID))
                 .isInstanceOfSatisfying(BusinessException.class,
                         ex -> assertThat(ex.getCode()).isEqualTo(30303));
 
         assertThatThrownBy(() -> service.advance("TNR20261120001", new TnrNodeCommand(
                 "OBSERVE", HANDLER_ID,
                 OffsetDateTime.parse("2026-11-21T09:00:00+08:00"),
-                null, List.of()), ACTOR_ID))
+                null, List.of(), null, null, null, null), ACTOR_ID))
                 .isInstanceOfSatisfying(BusinessException.class,
                         ex -> assertThat(ex.getCode()).isEqualTo(30402));
     }
@@ -291,6 +345,6 @@ class TnrServiceTests {
 
     private TnrNodeRecord node(TnrStage stage, LocalDateTime occurredAt) {
         return new TnrNodeRecord(stage, HANDLER_ID, "王医生", occurredAt,
-                "节点备注", List.of("F1"));
+                "节点备注", List.of("F1"), null, null, null, null);
     }
 }

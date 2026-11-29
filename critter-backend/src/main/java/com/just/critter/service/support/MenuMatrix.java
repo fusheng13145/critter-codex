@@ -31,6 +31,7 @@ public final class MenuMatrix {
             new MenuDef("fund", "资金透明", "/fund", "B"),
             new MenuDef("medical", "医疗协作", "/medical", "C"),
             new MenuDef("volunteer", "志愿任务", "/tasks", "C"),
+            new MenuDef("notice", "校园公告", "/notices", "C"),
             new MenuDef("content", "消息中心", "/messages", "C"),
             new MenuDef("stats", "数据统计", "/stats", "A"),
             new MenuDef("admin", "后台管理", "/admin", "A"),
@@ -48,19 +49,25 @@ public final class MenuMatrix {
                 : null;
     }
 
+    /** 菜单常驻、操作按叠加身份门控：学生可见认养与志愿，但没有 adoption:apply / task:join。 */
     private static final Set<String> STUDENT_MENUS =
-            Set.of("home", "archive", "adopt", "report", "fund", "content", "me");
+            Set.of("home", "archive", "adopt", "report", "fund", "volunteer", "notice", "content", "me");
     private static final Set<String> ADOPTER_MENUS =
-            Set.of("home", "archive", "adopt", "report", "fund", "content", "me");
+            Set.of("home", "archive", "adopt", "report", "fund", "notice", "content", "me");
     private static final Set<String> VOLUNTEER_MENUS =
-            Set.of("home", "archive", "adopt", "report", "fund", "volunteer", "content", "me");
+            Set.of("home", "archive", "adopt", "report", "fund", "volunteer", "notice", "content", "me");
     private static final Set<String> ANIMAL_ADMIN_MENUS =
-            Set.of("home", "archive", "adopt", "report", "fund", "medical", "volunteer", "content", "stats", "me");
+            Set.of("home", "archive", "adopt", "report", "fund", "medical", "volunteer", "notice", "content", "stats", "me");
+    /**
+     * 系统管理员是平台治理角色：只管账号、身份审批、权限、字典、日志与大盘，
+     * 不挂档案／资金／消息等业务后台菜单；业务数据只读审计走只读接口，不进业务页面。
+     * 校园公告是面向全校的公开内容（列表与详情本身公开），因此也挂给系统管理员。
+     */
     private static final Set<String> SYSTEM_ADMIN_MENUS =
-            Set.of("home", "archive", "fund", "content", "stats", "admin", "me");
+            Set.of("home", "notice", "stats", "admin", "me");
 
     private static final Set<String> STUDENT_APIS =
-            Set.of("animal:read", "report:write", "adoption:apply", "donation:write", "file:upload", "profile:write");
+            Set.of("animal:read", "report:write", "donation:write", "file:upload", "profile:write");
     private static final Set<String> ADOPTER_APIS =
             Set.of("animal:read", "report:write", "adoption:apply", "donation:write", "file:upload", "profile:write");
     private static final Set<String> VOLUNTEER_APIS =
@@ -70,6 +77,7 @@ public final class MenuMatrix {
             Set.of("animal:read", "animal:write", "report:read", "report:accept", "adoption:audit",
                     "donation:verify", "expense:write", "expense:review", "tnr:write", "task:publish",
                     "file:upload", "file:audit", "dict:read", "log:read-self", "stats:read");
+    /** 治理接口集合：只读公开档案与大盘，不含任何业务写权与业务审核权。 */
     private static final Set<String> SYSTEM_ADMIN_APIS =
             Set.of("animal:read", "dict:read", "dict:write", "user:manage", "role:manage",
                     "log:read", "stats:read", "file:upload");

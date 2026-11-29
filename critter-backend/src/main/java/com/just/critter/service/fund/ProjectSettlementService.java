@@ -13,6 +13,10 @@ import com.just.critter.mapper.ExpenseMapper;
 import com.just.critter.mapper.ProjectMapper;
 import com.just.critter.mapper.ProjectSettlementMapper;
 import com.just.critter.mapper.ProjectSettlementNoteMapper;
+import com.just.critter.interaction.repository.InteractionRepository;
+import com.just.critter.message.repository.MessageRepository;
+import com.just.critter.message.service.MessageWrite;
+import com.just.critter.service.support.FileService;
 import com.just.critter.support.exception.BusinessException;
 import com.just.critter.support.exception.ErrorCode;
 import com.just.critter.support.log.AuditLogService;
@@ -48,6 +52,9 @@ public class ProjectSettlementService {
     private final ProjectSettlementMapper settlements;
     private final ProjectSettlementNoteMapper notes;
     private final AuditLogService auditLog;
+    private final InteractionRepository follows;
+    private final MessageRepository messages;
+    private final FileService files;
     private final Clock clock;
 
     public ProjectSettlementService(ProjectMapper projects,
@@ -55,12 +62,18 @@ public class ProjectSettlementService {
                                     ProjectSettlementMapper settlements,
                                     ProjectSettlementNoteMapper notes,
                                     AuditLogService auditLog,
+                                    InteractionRepository follows,
+                                    MessageRepository messages,
+                                    FileService files,
                                     Clock clock) {
         this.projects = projects;
         this.expenses = expenses;
         this.settlements = settlements;
         this.notes = notes;
         this.auditLog = auditLog;
+        this.follows = follows;
+        this.messages = messages;
+        this.files = files;
         this.clock = clock;
     }
 
@@ -138,6 +151,8 @@ public class ProjectSettlementService {
         project.setUpdatedAt(now);
         projects.updateById(project);
 
+        notifyProjectFollowers(project, "已结项公示", now);
+
         auditLog.success("PROJECT_SETTLE", "PROJECT", project.getProjectNo(),
                 Map.of("status", before.name(), "raised", String.valueOf(raised)),
                 Map.of("status", target.name(), "spent", String.valueOf(spent),
@@ -196,6 +211,19 @@ public class ProjectSettlementService {
         return view(project, settlement);
     }
 
+    /** 关注该项目的用户收到结项提醒（FOLLOW_UPDATE）；旁路通知，不阻断主事务。 */
+    private void notifyProjectFollowers(Project project, String actionLabel, LocalDateTime now) {
+        List<Long> followerIds = follows.findFollowerIds("PROJECT", project.getProjectNo());
+        if (followerIds == null || followerIds.isEmpty()) {
+            return;
+        }
+        String title = "项目「" + project.getName() + "」" + actionLabel;
+        for (Long receiverId : followerIds) {
+            messages.insert(new MessageWrite(receiverId, "FOLLOW_UPDATE", title,
+                    "PROJECT", project.getProjectNo(), null, now));
+        }
+    }
+
     private ProjectSettlementView view(Project project, ProjectSettlement settlement) {
         int balance = settlement.getTotalRaised() - settlement.getTotalSpent();
         List<SettlementNoteView> appendNotes = notes.selectList(
@@ -210,8 +238,23 @@ public class ProjectSettlementService {
         return new ProjectSettlementView(project.getProjectNo(), project.getName(),
                 settlement.getReportText(), settlement.getTotalRaised(), settlement.getTotalSpent(),
                 balance, settlement.getBalanceTo(),
-                settlement.getAttachments() == null ? List.of() : settlement.getAttachments(),
+                attachmentViews(settlement.getAttachments()),
                 toOffset(settlement.getPublishedAt()), appendNotes);
+    }
+
+    private List<SettlementAttachmentView> attachmentViews(List<String> fileIds) {
+        if (fileIds == null || fileIds.isEmpty()) {
+            return List.of();
+        }
+        return fileIds.stream().map(fileId -> {
+            try {
+                String name = files.meta(fileId).name();
+                return new SettlementAttachmentView(fileId, name == null || name.isBlank() ? fileId : name);
+            } catch (RuntimeException ex) {
+                // 元数据丢失时仍给出可点击的 fileId，不让整页公示失败。
+                return new SettlementAttachmentView(fileId, fileId);
+            }
+        }).toList();
     }
 
     private boolean reachedTarget(Project project) {

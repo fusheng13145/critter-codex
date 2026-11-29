@@ -24,6 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 
 /**
  * 附件接口：两步上传（先 POST /files 拿 fileId，再挂业务）。
@@ -64,6 +65,15 @@ public class FileController {
     @GetMapping("/{fileId}")
     public Result<FileDtos.FileMeta> meta(@PathVariable String fileId) {
         return Result.ok(fileService.meta(fileId));
+    }
+
+    /** 素材审核队列（兼容档案域素材审核页）：返回完整列表，不分页。 */
+    @GetMapping("/audit-queue")
+    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    public Result<List<FileDtos.FileMeta>> auditQueue(
+            @RequestParam(required = false) String auditStatus,
+            @RequestParam(required = false) String bizType) {
+        return Result.ok(fileService.listQueue(auditStatus, bizType));
     }
 
     @PutMapping("/{fileId}/audit")

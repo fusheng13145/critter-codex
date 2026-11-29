@@ -20,4 +20,16 @@ public final class AppealDtos {
     public record AppealResponse(long id, String userNo, String status, String statusLabel,
                                  String message, LocalDateTime createdAt) {
     }
+
+    /** 后台申诉队列视图（系统管理员处置用）。 */
+    public record AppealView(long id, String userNo, String reason, String contact, String status,
+                            String statusLabel, String ip, LocalDateTime createdAt,
+                            LocalDateTime handledAt, String handleNote) {
+    }
+
+    /** 后台处置申诉入参：decision=APPROVE 通过 / REJECTED 驳回。 */
+    public record HandleAppealRequest(
+            @NotBlank(message = "请选择处理结果") String decision,
+            @Size(max = 500, message = "处理意见过长") String note) {
+    }
 }

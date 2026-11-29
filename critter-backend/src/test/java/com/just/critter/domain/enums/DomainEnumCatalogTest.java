@@ -57,11 +57,11 @@ class DomainEnumCatalogTest {
     }
 
     @Test
-    @DisplayName("健康记录类型：四类")
+    @DisplayName("健康记录类型：五类")
     void health_type_catalog() {
         assertThat(HealthType.values()).extracting(Enum::name)
-                .containsExactly("VACCINE", "DEWORM", "WEIGHT", "HISTORY");
-        assertThat(labels(HealthType.values())).containsExactly("疫苗", "驱虫", "体重", "病史");
+                .containsExactly("VACCINE", "DEWORM", "MEDICATION", "WEIGHT", "HISTORY");
+        assertThat(labels(HealthType.values())).containsExactly("疫苗", "驱虫", "用药", "体重", "病史");
     }
 
     @Test

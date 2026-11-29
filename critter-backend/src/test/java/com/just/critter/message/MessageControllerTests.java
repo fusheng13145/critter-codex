@@ -1,5 +1,6 @@
 package com.just.critter.message;
 
+import com.just.critter.message.service.MessageCategoryCount;
 import com.just.critter.message.service.MessageQueryService;
 import com.just.critter.message.service.MessageReadFailure;
 import com.just.critter.message.service.MessageReadResult;
@@ -75,6 +76,19 @@ class MessageControllerTests {
                 .andExpect(jsonPath("$.data.approvalResult").value(4));
 
         verify(queryService).unread(1001L);
+    }
+
+    @Test
+    @DisplayName("分类总条数：返回含已读消息的五类总数")
+    void readsTotalCounts() throws Exception {
+        when(queryService.totals(1001L)).thenReturn(new MessageCategoryCount(1L, 2L, 7L, 3L, 4L));
+
+        mockMvc.perform(get("/api/v1/messages/totals"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.orderProgress").value(7))
+                .andExpect(jsonPath("$.data.approvalResult").value(3));
+
+        verify(queryService).totals(1001L);
     }
 
     @Test

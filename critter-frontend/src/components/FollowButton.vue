@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import * as interactionApi from '@/api/interactions'
@@ -20,6 +20,20 @@ const auth = useAuthStore()
 
 const followId = ref<number | null>(null)
 const busy = ref(false)
+
+/** 加载时回读我的关注列表，判断当前对象是否已关注，避免刷新后状态丢失。 */
+onMounted(async () => {
+  if (!auth.isLoggedIn) return
+  try {
+    const result = await interactionApi.fetchMyFollows({ page: 1, size: 100 })
+    const matched = result.list.find(
+      (item) => item.bizType === props.bizType && item.bizId === props.bizId,
+    )
+    followId.value = matched?.followId ?? null
+  } catch {
+    followId.value = null
+  }
+})
 
 async function toggle(): Promise<void> {
   if (!auth.isLoggedIn) {

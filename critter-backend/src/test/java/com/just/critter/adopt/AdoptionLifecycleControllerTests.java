@@ -193,6 +193,7 @@ class AdoptionLifecycleControllerTests {
                 LocalDateTime.of(2026, 11, 21, 10, 0),
                 List.of(new AdoptionPaymentRecord("PAY20261121001", 3000,
                         LocalDateTime.of(2026, 11, 21, 10, 0), List.of("F20261121001"),
-                        "线下转账", LocalDateTime.of(2026, 11, 21, 10, 5))));
+                        "线下转账", LocalDateTime.of(2026, 11, 21, 10, 5))),
+                List.of());
     }
 }

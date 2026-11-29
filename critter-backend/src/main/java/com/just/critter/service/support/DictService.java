@@ -62,6 +62,7 @@ public class DictService {
         normalized.forEach(type -> grouped.put(type, new ArrayList<>()));
         rows.forEach(row -> grouped.computeIfAbsent(row.getDictType(), key -> new ArrayList<>())
                 .add(new DictDtos.DictItem(row.getId(), row.getDictKey(), row.getDictLabel(),
+                        row.getCategory(),
                         row.getSortNo() == null ? 0 : row.getSortNo(),
                         Boolean.TRUE.equals(row.getEnabled()))));
 
@@ -95,6 +96,7 @@ public class DictService {
         row.setDictType(type);
         row.setDictKey(key);
         row.setDictLabel(request.label().trim());
+        row.setCategory(normalizeCategory(request.category()));
         row.setSortNo(request.sortNo() == null ? 99 : request.sortNo());
         row.setEnabled(true);
         dictMapper.insert(row);
@@ -112,6 +114,7 @@ public class DictService {
         SysDict patch = new SysDict();
         patch.setId(id);
         patch.setDictLabel(request.label() == null ? before.getDictLabel() : request.label().trim());
+        patch.setCategory(request.category() == null ? before.getCategory() : normalizeCategory(request.category()));
         patch.setSortNo(request.sortNo() == null ? before.getSortNo() : request.sortNo());
         patch.setEnabled(request.enabled() == null ? before.getEnabled() : request.enabled());
         dictMapper.updateById(patch);
@@ -123,6 +126,15 @@ public class DictService {
 
     private DictDtos.DictView toView(SysDict row) {
         return new DictDtos.DictView(row.getId(), row.getDictType(), row.getDictKey(), row.getDictLabel(),
+                row.getCategory(),
                 row.getSortNo() == null ? 0 : row.getSortNo(), Boolean.TRUE.equals(row.getEnabled()));
+    }
+
+    /** 类别归一：空白视为 NULL（通用），否则转大写。 */
+    private String normalizeCategory(String category) {
+        if (category == null || category.isBlank()) {
+            return null;
+        }
+        return category.trim().toUpperCase(Locale.ROOT);
     }
 }

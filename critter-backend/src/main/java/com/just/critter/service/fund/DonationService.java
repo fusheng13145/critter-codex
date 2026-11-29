@@ -190,7 +190,9 @@ public class DonationService {
         if (statuses != null && !statuses.isEmpty()) {
             query.in(Donation::getStatus, statuses);
         }
-        query.orderByDesc(Donation::getUpdatedAt).orderByDesc(Donation::getId);
+        // 按自增主键倒序＝实际登记顺序：核对队列先看到最新提交的单子。
+        // 不能按 created_at / updated_at——演示数据的日期分布在未来，会把新单子埋到后面。
+        query.orderByDesc(Donation::getId);
 
         IPage<Donation> result = donations.selectPage(page, query);
         Map<Long, Project> projectById = projectMap(result.getRecords());
@@ -205,6 +207,7 @@ public class DonationService {
                 donation.getDonationNo(),
                 project == null ? null : project.getProjectNo(),
                 project == null ? null : project.getName(),
+                project == null ? null : project.getStatus(),
                 donation.getUserId(),
                 donation.getDonorDisplay(),
                 donation.getAmount(),

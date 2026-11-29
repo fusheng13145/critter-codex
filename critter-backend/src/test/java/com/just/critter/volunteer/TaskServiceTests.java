@@ -234,6 +234,58 @@ class TaskServiceTests {
         verify(repository).markFull(eq(4L), any());
     }
 
+    @Test
+    @DisplayName("取消报名：未打卡可撤销，名额释放且满额任务回到 OPEN")
+    void cancelsUncheckedSignup() {
+        when(repository.findVolunteer(USER_ID)).thenReturn(Optional.of(
+                new VolunteerRecord("ACTIVE", BigDecimal.ZERO)));
+        when(repository.findTaskForUpdate(4L)).thenReturn(Optional.of(
+                record(4L, "TASK20261121001", "周末投喂", "FEED", 4, 4, "FULL")));
+        when(repository.findSignup(4L, USER_ID)).thenReturn(Optional.of(
+                new TaskSignupRecord(21L, 4L, USER_ID, LocalDateTime.now(), null, null,
+                        BigDecimal.ZERO, false)));
+        when(repository.deleteSignup(4L, USER_ID)).thenReturn(1);
+        when(repository.decrementJoined(eq(4L), any())).thenReturn(1);
+
+        TaskView view = service.cancel(4L, USER_ID);
+
+        assertThat(view.joined()).isEqualTo(3);
+        assertThat(view.status()).isEqualTo("OPEN");
+        assertThat(view.joinedByMe()).isFalse();
+        verify(repository).deleteSignup(4L, USER_ID);
+    }
+
+    @Test
+    @DisplayName("取消报名：已打卡或已缺勤记录不可撤销")
+    void rejectsCancelAfterAttendance() {
+        when(repository.findVolunteer(USER_ID)).thenReturn(Optional.of(
+                new VolunteerRecord("ACTIVE", BigDecimal.ZERO)));
+        when(repository.findTaskForUpdate(4L)).thenReturn(Optional.of(
+                record(4L, "TASK20261121001", "周末投喂", "FEED", 4, 2, "OPEN")));
+        when(repository.findSignup(4L, USER_ID)).thenReturn(Optional.of(
+                new TaskSignupRecord(21L, 4L, USER_ID, LocalDateTime.now(),
+                        LocalDateTime.now(), "file-1", BigDecimal.ZERO, false)));
+
+        assertThatThrownBy(() -> service.cancel(4L, USER_ID))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        ex -> assertThat(ex.getCode()).isEqualTo(30402));
+        verify(repository, never()).deleteSignup(anyLong(), anyLong());
+    }
+
+    @Test
+    @DisplayName("取消报名：未报名返回 30410")
+    void rejectsCancelWithoutSignup() {
+        when(repository.findVolunteer(USER_ID)).thenReturn(Optional.of(
+                new VolunteerRecord("ACTIVE", BigDecimal.ZERO)));
+        when(repository.findTaskForUpdate(4L)).thenReturn(Optional.of(
+                record(4L, "TASK20261121001", "周末投喂", "FEED", 4, 2, "OPEN")));
+        when(repository.findSignup(4L, USER_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.cancel(4L, USER_ID))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        ex -> assertThat(ex.getCode()).isEqualTo(30410));
+    }
+
     private TaskRecord record(long id, String no, String title, String type,
                               int quota, int joined, String status) {
         return new TaskRecord(id, no, title, type, "说明", 3L, "一号点位",

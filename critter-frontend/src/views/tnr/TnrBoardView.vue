@@ -4,9 +4,11 @@ import { ElMessage } from 'element-plus'
 import * as tnrApi from '@/api/tnr'
 import { BizError } from '@/api/http'
 import PageHero from '@/components/PageHero.vue'
+import SectionTabs from '@/components/SectionTabs.vue'
+import { MEDICAL_TABS } from '@/constants/navigation'
 import { useAuthStore } from '@/stores/auth'
 import type { TnrStage, TnrTaskView } from '@/api/types'
-import { dateTime } from '@/utils/format'
+import { dateTime, dateOnly } from '@/utils/format'
 
 /**
  * P10 TNR 全链路看板：抓捕 → 转运 → 手术 → 放归 → 观察。
@@ -56,6 +58,10 @@ const advanceForm = reactive({
   occurredAt: new Date() as Date | null,
   note: '',
   fileIdText: '',
+  procedure: '',
+  hospital: '',
+  earTag: '',
+  observationUntil: null as Date | null,
 })
 
 const advancingStage = computed<TnrStage | null>(() => {
@@ -134,6 +140,10 @@ function openAdvance(task: TnrTaskView): void {
   advanceForm.occurredAt = new Date()
   advanceForm.note = ''
   advanceForm.fileIdText = ''
+  advanceForm.procedure = ''
+  advanceForm.hospital = ''
+  advanceForm.earTag = ''
+  advanceForm.observationUntil = null
   advanceVisible.value = true
 }
 
@@ -143,8 +153,17 @@ async function submitAdvance(): Promise<void> {
     return
   }
   const fileIds = splitIds(advanceForm.fileIdText)
-  if (advancingStage.value === 'SURGERY' && fileIds.length === 0) {
+  const isSurgery = advancingStage.value === 'SURGERY'
+  if (isSurgery && fileIds.length === 0) {
     ElMessage.warning('手术节点至少需要一张照片编号')
+    return
+  }
+  if (isSurgery && !advanceForm.procedure.trim()) {
+    ElMessage.warning('请填写术式（如公猫去势、母猫绝育）')
+    return
+  }
+  if (isSurgery && !advanceForm.hospital.trim()) {
+    ElMessage.warning('请填写合作医院/机构')
     return
   }
 
@@ -155,6 +174,14 @@ async function submitAdvance(): Promise<void> {
       occurredAt: toOffsetIso(advanceForm.occurredAt),
       note: advanceForm.note.trim() || undefined,
       fileIds,
+      ...(isSurgery
+        ? {
+            procedure: advanceForm.procedure.trim(),
+            hospital: advanceForm.hospital.trim(),
+            earTag: advanceForm.earTag.trim() || undefined,
+            observationUntil: advanceForm.observationUntil ? toDateIso(advanceForm.observationUntil) : undefined,
+          }
+        : {}),
     })
     advanceVisible.value = false
     detail.value = updated
@@ -199,6 +226,12 @@ function toOffsetIso(date: Date): string {
     + `${sign}${hours}:${minutes}`
 }
 
+/** 后端 observationUntil 为日期，提交时取本机年月日。 */
+function toDateIso(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
 function stageLabel(stage: TnrStage): string {
   return STAGE_LABELS[stage] ?? stage
 }
@@ -212,14 +245,14 @@ onMounted(() => loadTasks())
 
 <template>
   <div>
-    <PageHero
-      title="TNR 全链路"
-      desc="校园流浪动物抓捕、转运、绝育手术、放归与观察五个节点闭环留痕；末节点完成自动写入绝育标记。"
-    >
+    <PageHero title="TNR 全链路">
       <template #actions>
-        <el-button v-if="auth.isAdmin" type="primary" @click="openCreate">发起 TNR</el-button>
+        <button class="btn ghost" type="button" :disabled="loading" @click="loadTasks()">刷新</button>
+        <button v-if="auth.isAnimalAdmin" class="btn" type="button" @click="openCreate">发起 TNR</button>
       </template>
     </PageHero>
+
+    <SectionTabs :items="MEDICAL_TABS" />
 
     <div class="board-summary">
       <div class="summary-item">
@@ -246,9 +279,7 @@ onMounted(() => loadTasks())
       <div class="section-head">
         <div>
           <h2 class="section-title">任务看板</h2>
-          <p class="muted">按阶段与动物编号筛选；登录用户均可查看，发起与推进仅管理员。</p>
         </div>
-        <el-button text :loading="loading" @click="loadTasks()">刷新</el-button>
       </div>
 
       <div class="filter-row">
@@ -309,7 +340,7 @@ onMounted(() => loadTasks())
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">详情</el-button>
             <el-button
-              v-if="auth.isAdmin && row.stage !== 'OBSERVE'"
+              v-if="auth.isAnimalAdmin && row.stage !== 'OBSERVE'"
               link
               type="success"
               @click="openAdvance(row)"
@@ -333,17 +364,9 @@ onMounted(() => loadTasks())
     </div>
 
     <el-dialog v-model="createVisible" title="发起 TNR 任务" width="560px" :close-on-click-modal="false">
-      <el-alert
-        type="info"
-        :closable="false"
-        show-icon
-        title="首节点固定为抓捕；同一动物存在未完成 TNR 任务时不能重复发起。"
-        class="dialog-alert"
-      />
       <el-form label-width="100px">
         <el-form-item label="动物 ID" required>
           <el-input-number v-model="createForm.animalId" :min="1" :controls="false" placeholder="档案主键" />
-          <span class="field-hint">暂以档案 ID 关联，可在档案详情查看。</span>
         </el-form-item>
         <el-form-item label="抓捕时间" required>
           <el-date-picker v-model="createForm.occurredAt" type="datetime" style="width: 100%" />
@@ -374,22 +397,6 @@ onMounted(() => loadTasks())
       width="560px"
       :close-on-click-modal="false"
     >
-      <el-alert
-        v-if="advancingStage === 'SURGERY'"
-        type="warning"
-        :closable="false"
-        show-icon
-        title="手术节点必须至少上传一张照片编号，作为绝育手术留痕。"
-        class="dialog-alert"
-      />
-      <el-alert
-        v-else-if="advancingStage === 'OBSERVE'"
-        type="success"
-        :closable="false"
-        show-icon
-        title="观察节点完成后任务闭环，动物绝育标记与绝育日期将同步更新。"
-        class="dialog-alert"
-      />
       <el-form label-width="100px">
         <el-form-item label="任务编号">
           <span class="mono">{{ advancingTask?.tnrNo }}</span>
@@ -397,7 +404,6 @@ onMounted(() => loadTasks())
         </el-form-item>
         <el-form-item label="节点时间" required>
           <el-date-picker v-model="advanceForm.occurredAt" type="datetime" style="width: 100%" />
-          <span class="field-hint">必须晚于上一节点时间。</span>
         </el-form-item>
         <el-form-item label="节点备注">
           <el-input
@@ -412,6 +418,20 @@ onMounted(() => loadTasks())
         <el-form-item label="照片编号" :required="advancingStage === 'SURGERY'">
           <el-input v-model="advanceForm.fileIdText" placeholder="多个编号用逗号分隔" />
         </el-form-item>
+        <template v-if="advancingStage === 'SURGERY'">
+          <el-form-item label="术式" required>
+            <el-input v-model="advanceForm.procedure" placeholder="如公猫去势、母猫绝育" maxlength="64" />
+          </el-form-item>
+          <el-form-item label="医院/机构" required>
+            <el-input v-model="advanceForm.hospital" placeholder="合作医院或救助机构" maxlength="128" />
+          </el-form-item>
+          <el-form-item label="耳标号">
+            <el-input v-model="advanceForm.earTag" placeholder="如 L-2026-01，可空" maxlength="32" />
+          </el-form-item>
+          <el-form-item label="观察截止">
+            <el-date-picker v-model="advanceForm.observationUntil" type="date" style="width: 100%" placeholder="术后观察期截止日期，可空" />
+          </el-form-item>
+        </template>
       </el-form>
       <template #footer>
         <el-button @click="advanceVisible = false">取消</el-button>
@@ -431,7 +451,7 @@ onMounted(() => loadTasks())
             <el-tag :type="stageType(detail.stage)">{{ stageLabel(detail.stage) }}</el-tag>
             <el-tag v-if="detail.stage === 'OBSERVE'" type="success" effect="plain">已完成</el-tag>
           </div>
-          <div v-if="auth.isAdmin && detail.stage !== 'OBSERVE'" class="detail-actions">
+          <div v-if="auth.isAnimalAdmin && detail.stage !== 'OBSERVE'" class="detail-actions">
             <el-button type="primary" plain size="small" @click="openAdvance(detail)">推进下一节点</el-button>
           </div>
         </div>
@@ -473,6 +493,12 @@ onMounted(() => loadTasks())
               <div class="node-head">
                 <strong>{{ stageLabel(node.stage) }}</strong>
                 <span class="muted small">{{ node.handlerName || `#${node.handlerId}` }}</span>
+              </div>
+              <div v-if="node.stage === 'SURGERY' && (node.procedure || node.hospital || node.earTag || node.observationUntil)" class="node-surgery">
+                <span v-if="node.procedure" class="muted small">术式：{{ node.procedure }}</span>
+                <span v-if="node.hospital" class="muted small">机构：{{ node.hospital }}</span>
+                <span v-if="node.earTag" class="muted small">耳标：<span class="mono">{{ node.earTag }}</span></span>
+                <span v-if="node.observationUntil" class="muted small">观察至：{{ dateOnly(node.observationUntil) }}</span>
               </div>
               <p v-if="node.note" class="node-note">{{ node.note }}</p>
               <div v-if="node.fileIds.length" class="file-tags">
@@ -639,6 +665,13 @@ onMounted(() => loadTasks())
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.node-surgery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 4px;
 }
 
 .node-note {

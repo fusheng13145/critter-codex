@@ -4,6 +4,7 @@ import com.just.critter.adopt.domain.AdoptionPeriod;
 import com.just.critter.adopt.domain.AdoptionStatus;
 import com.just.critter.adopt.service.AdoptionApplicationService;
 import com.just.critter.adopt.service.CreatedAdoption;
+import com.just.critter.support.security.JwtService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,9 +14,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.Set;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -27,6 +31,9 @@ class AdoptionControllerTests {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private JwtService jwtService;
 
     @MockitoBean
     private AdoptionApplicationService adoptionApplicationService;
@@ -57,5 +64,29 @@ class AdoptionControllerTests {
                 .andExpect(jsonPath("$.data.period").value("MONTH"));
 
         verify(adoptionApplicationService).create(any(), eq(1001L));
+    }
+
+    @Test
+    @DisplayName("仅 STUDENT 身份直调认养接口：403/20003，且不进入服务层")
+    void studentWithoutAdopterOrVolunteerRoleIsRejected() throws Exception {
+        String studentToken = jwtService.issueAccess(
+                2001L, "2023019002", "STUDENT", Set.of("STUDENT"), "测试环境").token();
+
+        mockMvc.perform(post("/api/v1/adoptions")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "animalCode": "CAT-2026-031",
+                                  "planId": 2,
+                                  "promiseAccepted": true,
+                                  "contact": "13800000000",
+                                  "remark": "越权测试"
+                                }
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(20003));
+
+        verifyNoInteractions(adoptionApplicationService);
     }
 }

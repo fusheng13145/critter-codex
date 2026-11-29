@@ -11,6 +11,7 @@ import com.just.critter.mapper.SysLogMapper;
 import com.just.critter.mapper.SysUserMapper;
 import com.just.critter.mapper.SysUserRoleMapper;
 import com.just.critter.service.auth.AuthService;
+import com.just.critter.service.auth.VerificationMailService;
 import com.just.critter.service.support.RolePermissionService;
 import com.just.critter.support.cache.KeyValueStore;
 import com.just.critter.support.cache.MemoryKeyValueStore;
@@ -64,6 +65,8 @@ class UserServiceTest {
     private AuditLogService audit;
     @Mock
     private RolePermissionService rolePermissions;
+    @Mock
+    private VerificationMailService verificationMail;
 
     private final KeyValueStore store = new MemoryKeyValueStore();
     private final PasswordHasher hasher = new PasswordHasher();
@@ -86,7 +89,7 @@ class UserServiceTest {
         properties.getSecurity().setJwtSecret("qingyan-wanling-test-secret-key-for-unit-only");
 
         AuthService authService = new AuthService(users, userRoles, roster, hasher,
-                new AesCipher(properties), jwt, store, audit, properties, rolePermissions);
+                new AesCipher(properties), jwt, store, audit, properties, rolePermissions, verificationMail);
         service = new UserService(users, userRoles, logs, hasher, new AesCipher(properties),
                 authService, audit, store);
 

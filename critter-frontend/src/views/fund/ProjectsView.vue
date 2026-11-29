@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as fundApi from '@/api/fund'
 import { BizError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import PageHero from '@/components/PageHero.vue'
 import SectionTabs from '@/components/SectionTabs.vue'
+import { FUND_TABS } from '@/constants/navigation'
 import PageState from '@/components/PageState.vue'
 import ProjectCard from '@/views/fund/ProjectCard.vue'
 import ProjectCreateDialog from '@/views/fund/ProjectCreateDialog.vue'
@@ -32,6 +33,21 @@ const loading = ref(false)
 const errorText = ref('')
 const createVisible = ref(false)
 
+/** 非管理员只能看到公开状态；草稿/待审核/已驳回对他们是永远空的筛选项。 */
+const PUBLIC_STATUS_VALUES = ['FUNDING', 'PENDING_SETTLE', 'SETTLED', 'ENDED']
+const statusOptions = computed(() =>
+  auth.hasRole('ANIMAL_ADMIN')
+    ? PROJECT_STATUS_OPTIONS
+    : PROJECT_STATUS_OPTIONS.filter((item) => PUBLIC_STATUS_VALUES.includes(item.value)),
+)
+
+let keywordTimer: ReturnType<typeof setTimeout> | undefined
+
+function onKeywordInput(): void {
+  if (keywordTimer) clearTimeout(keywordTimer)
+  keywordTimer = setTimeout(search, 350)
+}
+
 async function load(): Promise<void> {
   loading.value = true
   errorText.value = ''
@@ -55,14 +71,6 @@ function search(): void {
   load()
 }
 
-function reset(): void {
-  query.keyword = ''
-  query.status = ''
-  query.targetType = ''
-  query.page = 1
-  load()
-}
-
 function onCreated(projectNo: string): void {
   ElMessage.success(`项目已创建：${projectNo}`)
   search()
@@ -73,14 +81,22 @@ function changePage(page: number): void {
   load()
 }
 
-onMounted(load)
+onMounted(() => {
+  if (!statusOptions.value.some((item) => item.value === query.status)) {
+    query.status = ''
+  }
+  load()
+})
+
+onBeforeUnmount(() => {
+  if (keywordTimer) clearTimeout(keywordTimer)
+})
 </script>
 
 <template>
   <div>
     <PageHero
       title="募捐项目"
-      desc="目标、已筹、已支出三条线分开记账；已筹只统计核对入账后的捐赠，不把待核对金额算进进度。"
     >
       <template #actions>
         <button class="btn ghost" type="button" :disabled="loading" @click="load">刷新</button>
@@ -88,35 +104,28 @@ onMounted(load)
       </template>
     </PageHero>
 
-    <SectionTabs
-      :items="[
-        { label: '募捐项目', path: '/projects', matchPrefix: true },
-        { label: '资金台账', path: '/ledger', adminOnly: true },
-        { label: '支出复核', path: '/expenses', adminOnly: true },
-      ]"
-    />
+    <SectionTabs :items="FUND_TABS" />
 
     <div class="toolbar">
       <input
         v-model="query.keyword"
         class="input grow-input"
         placeholder="项目编号 / 名称"
+        @input="onKeywordInput"
         @keyup.enter="search"
       />
-      <select v-model="query.status" class="select">
+      <select v-model="query.status" class="select" @change="search">
         <option value="">全部状态</option>
-        <option v-for="item in PROJECT_STATUS_OPTIONS" :key="item.value" :value="item.value">
+        <option v-for="item in statusOptions" :key="item.value" :value="item.value">
           {{ item.label }}
         </option>
       </select>
-      <select v-model="query.targetType" class="select">
+      <select v-model="query.targetType" class="select" @change="search">
         <option value="">全部对象</option>
         <option v-for="item in TARGET_TYPE_OPTIONS" :key="item.value" :value="item.value">
           {{ item.label }}
         </option>
       </select>
-      <button class="btn sm" type="button" @click="search">筛选</button>
-      <button class="btn sm ghost" type="button" @click="reset">重置</button>
       <span class="muted result-count">共 {{ pageData.page.total }} 个项目</span>
     </div>
 
@@ -124,7 +133,6 @@ onMounted(load)
       :loading="loading"
       :error="errorText"
       :empty="!pageData.list.length"
-      empty-text="当前筛选条件下没有募捐项目"
     >
       <div class="project-grid">
         <ProjectCard v-for="project in pageData.list" :key="project.projectNo" :project="project" />

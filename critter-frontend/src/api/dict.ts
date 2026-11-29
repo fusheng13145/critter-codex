@@ -15,6 +15,7 @@ export function createDict(payload: {
   type: string
   key: string
   label: string
+  category?: string | null
   sortNo?: number
 }): Promise<DictView> {
   return post<DictView>('/dicts', payload)
@@ -22,7 +23,7 @@ export function createDict(payload: {
 
 export function updateDict(
   id: number,
-  payload: { label?: string; sortNo?: number; enabled?: boolean },
+  payload: { label?: string; category?: string | null; sortNo?: number; enabled?: boolean },
 ): Promise<DictView> {
   return put<DictView>(`/dicts/${id}`, payload)
 }

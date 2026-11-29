@@ -6,6 +6,7 @@ import { BizError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import PageHero from '@/components/PageHero.vue'
 import SectionTabs from '@/components/SectionTabs.vue'
+import { FUND_TABS } from '@/constants/navigation'
 import PanelCard from '@/components/PanelCard.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import ExpenseCreateDialog from '@/views/fund/ExpenseCreateDialog.vue'
@@ -110,23 +111,17 @@ onMounted(() => {
 
 <template>
   <div>
-    <PageHero title="支出复核" desc="支出登记后只进入待复核；复核通过才扣减项目余额，超 500 元必须两签。">
+    <PageHero title="支出复核">
       <template #actions>
         <button class="btn ghost" type="button" :disabled="loading" @click="load">刷新</button>
         <button v-if="canReview" class="btn" type="button" @click="createVisible = true">登记支出</button>
       </template>
     </PageHero>
 
-    <SectionTabs
-      :items="[
-        { label: '募捐项目', path: '/projects', matchPrefix: true },
-        { label: '资金台账', path: '/ledger' },
-        { label: '支出复核', path: '/expenses', adminOnly: true },
-      ]"
-    />
+    <SectionTabs :items="FUND_TABS" />
 
     <div v-if="!canReview" class="notice">
-      支出登记与复核仅 ANIMAL_ADMIN 可操作；SYSTEM_ADMIN 不参与业务审核。
+      
     </div>
 
     <template v-else>
@@ -139,7 +134,7 @@ onMounted(() => {
         <div class="metric">
           <div class="label">当前筛选笔数</div>
           <div class="num">{{ total }}</div>
-          <div class="sub">全部状态含已复核与已驳回</div>
+          <div class="sub"></div>
         </div>
         <div class="metric">
           <div class="label">本页金额</div>
@@ -148,25 +143,26 @@ onMounted(() => {
         </div>
       </div>
 
-      <PanelCard title="支出列表" :more="`共 ${total} 笔`">
-        <div class="toolbar">
-          <select v-model="statusFilter" class="select">
-            <option value="">全部状态</option>
-            <option value="PENDING_REVIEW">待复核</option>
-            <option value="FIRST_APPROVED">待二签</option>
-            <option value="APPROVED">已复核</option>
-            <option value="REJECTED">已驳回</option>
-          </select>
-          <select v-model="projectFilter" class="select grow-input">
-            <option value="">全部项目</option>
-            <option v-for="project in projects" :key="project.projectNo" :value="project.projectNo">
-              {{ project.projectNo }} · {{ project.name }}
-            </option>
-          </select>
-          <button class="btn sm" type="button" :disabled="loading" @click="applyFilter">筛选</button>
-          <button class="btn sm ghost" type="button" :disabled="loading" @click="resetFilter">重置</button>
-        </div>
+      <div class="toolbar">
+        <select v-model="statusFilter" class="select">
+          <option value="">全部状态</option>
+          <option value="PENDING_REVIEW">待复核</option>
+          <option value="FIRST_APPROVED">待二签</option>
+          <option value="APPROVED">已复核</option>
+          <option value="REJECTED">已驳回</option>
+        </select>
+        <select v-model="projectFilter" class="select grow-input">
+          <option value="">全部项目</option>
+          <option v-for="project in projects" :key="project.projectNo" :value="project.projectNo">
+            {{ project.projectNo }} · {{ project.name }}
+          </option>
+        </select>
+        <button class="btn sm" type="button" :disabled="loading" @click="applyFilter">查询</button>
+        <button class="btn sm ghost" type="button" :disabled="loading" @click="resetFilter">重置</button>
+        <span class="muted result-count">共 {{ total }} 笔</span>
+      </div>
 
+      <PanelCard title="支出列表">
         <div v-if="errorText" class="notice">{{ errorText }}</div>
         <div v-else-if="loading" class="muted empty-line">支出列表加载中…</div>
         <div v-else-if="!rows.length" class="muted empty-line">当前筛选没有支出记录</div>
@@ -206,13 +202,19 @@ onMounted(() => {
                 <td class="muted small">{{ dateTime(row.occurredAt) }}</td>
                 <td>
                   <button
-                    v-if="row.status === 'PENDING_REVIEW' || row.status === 'FIRST_APPROVED'"
+                    v-if="(row.status === 'PENDING_REVIEW' || row.status === 'FIRST_APPROVED') && row.handlerId !== currentUserId"
                     class="btn sm ghost"
                     type="button"
                     @click="openReview(row)"
                   >
                     复核
                   </button>
+                  <span
+                    v-else-if="(row.status === 'PENDING_REVIEW' || row.status === 'FIRST_APPROVED') && row.handlerId === currentUserId"
+                    class="muted small"
+                  >
+                    待他人复核
+                  </span>
                   <span v-else class="muted small">已处理</span>
                 </td>
               </tr>
@@ -233,9 +235,7 @@ onMounted(() => {
           </button>
         </div>
 
-        <div class="footnote" style="text-align: left">
-          来源：GET /expenses。金额为整数分；待复核不进入公开进度，复核通过才计入 spentAmount。
-        </div>
+
       </PanelCard>
     </template>
 

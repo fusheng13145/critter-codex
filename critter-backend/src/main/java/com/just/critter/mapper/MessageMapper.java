@@ -77,6 +77,16 @@ public interface MessageMapper extends BaseMapper<MessageEntity> {
                                                 @Param("since") LocalDateTime since);
 
     @Select("""
+            SELECT type, COUNT(*) AS count
+            FROM message
+            WHERE receiver_id = #{receiverId}
+              AND created_at >= #{since}
+            GROUP BY type
+            """)
+    List<MessageTypeCountRow> countByType(@Param("receiverId") long receiverId,
+                                          @Param("since") LocalDateTime since);
+
+    @Select("""
             SELECT read_flag
             FROM message
             WHERE id = #{id} AND receiver_id = #{receiverId}

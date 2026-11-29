@@ -7,6 +7,7 @@ import com.just.critter.interaction.service.CommentView;
 import com.just.critter.interaction.service.FollowCommand;
 import com.just.critter.interaction.service.FollowRemoval;
 import com.just.critter.interaction.service.FollowService;
+import com.just.critter.interaction.service.FollowSummaryView;
 import com.just.critter.interaction.service.FollowView;
 import com.just.critter.support.api.PageQuery;
 import com.just.critter.support.api.PageResult;
@@ -63,11 +64,18 @@ public class InteractionController {
     public Result<CommentView> replyComment(@PathVariable long id,
                                             @RequestBody CommentReplyRequest request) {
         CurrentUser current = AuthContext.require();
-        if (!(current.isAdmin() || current.isSystemAdmin())) {
+        if (!current.isAnimalAdmin()) {
             throw new BusinessException(ErrorCode.ROLE_MISMATCH);
         }
         return Result.ok(comments.reply(id,
                 new CommentReplyCommand(request.replyContent(), request.visible())));
+    }
+
+    @GetMapping("/follows")
+    public Result<PageResult<FollowSummaryView>> listFollows(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return Result.ok(follows.listMine(AuthContext.require().id(), new PageQuery(page, size)));
     }
 
     @PostMapping("/follows")

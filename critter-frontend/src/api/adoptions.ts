@@ -6,6 +6,9 @@ import type {
   AdoptionPlan,
   AdoptionPlanPayload,
   AdoptionSummary,
+  AdoptionVisitDecisionPayload,
+  AdoptionVisitPayload,
+  AdoptionVisitView,
   AuditedAdoption,
   PageData,
   TerminatedAdoption,
@@ -80,4 +83,23 @@ export function terminateAdoption(no: string, reason: string): Promise<Terminate
 
 export function fetchAdoptionCertificate(no: string): Promise<AdoptionCertificate> {
   return get<AdoptionCertificate>(`/adoptions/${no}/certificate`)
+}
+
+/** 探视预约列表（本人或管理员可见，GET /adoptions/{no}/visits）。 */
+export function fetchVisits(no: string): Promise<AdoptionVisitView[]> {
+  return get<AdoptionVisitView[]>(`/adoptions/${no}/visit-requests`)
+}
+
+/** 生效认养人提交探视预约。 */
+export function createVisit(no: string, payload: AdoptionVisitPayload): Promise<AdoptionVisitView> {
+  return post<AdoptionVisitView>(`/adoptions/${no}/visit-requests`, payload)
+}
+
+/** 管理员审批探视预约。 */
+export function decideVisit(
+  no: string,
+  visitId: number,
+  payload: AdoptionVisitDecisionPayload,
+): Promise<void> {
+  return put<void>(`/adoptions/${no}/visit-requests/${visitId}/decision`, payload)
 }

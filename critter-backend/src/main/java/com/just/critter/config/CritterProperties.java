@@ -24,6 +24,7 @@ public class CritterProperties {
     private final Export export = new Export();
     private final Qrcode qrcode = new Qrcode();
     private final Certificate certificate = new Certificate();
+    private final Maintenance maintenance = new Maintenance();
 
     @Getter
     @Setter
@@ -54,16 +55,11 @@ public class CritterProperties {
     @Getter
     @Setter
     public static class Register {
-        private String allowedEmailDomains = "just.edu.cn,stu.just.edu.cn";
-        private boolean exposeVerificationCode = true;
+        /** true：验证码通过 SMTP 发到邮箱；false：仅写后端日志，不寄邮件。 */
+        private boolean mailEnabled = true;
+        /** 仅测试/纯演示可置 true 让接口回传 devCode；正常环境必须 false。 */
+        private boolean exposeVerificationCode = false;
         private long codeTtlSeconds = 300;
-
-        public List<String> domains() {
-            return Arrays.stream(allowedEmailDomains.split(","))
-                    .map(String::trim)
-                    .filter(item -> !item.isEmpty())
-                    .toList();
-        }
     }
 
     @Getter
@@ -111,5 +107,21 @@ public class CritterProperties {
     @Setter
     public static class Certificate {
         private String fontPath = "";
+    }
+
+    /**
+     * 平台维护（FR-SYS-04）：数据库备份导出与演示数据重置。
+     * 仅本地演示环境启用；命令行工具路径与连接信息集中在此，便于改环境。
+     */
+    @Getter
+    @Setter
+    public static class Maintenance {
+        private String host = "127.0.0.1";
+        private int port = 3306;
+        private String username = "root";
+        private String password = "1234";
+        private String database = "critter_codex";
+        private String mysqlBin = "C:/Program Files/MySQL/MySQL Server 8.4/bin/mysql.exe";
+        private String mysqldumpBin = "C:/Program Files/MySQL/MySQL Server 8.4/bin/mysqldump.exe";
     }
 }

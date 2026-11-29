@@ -40,7 +40,7 @@ class RolePermissionServiceTest {
         Set<String> menus = service.menusOfRole("SYS_ADMIN");
         Set<String> apis = service.apisOfRole("SYS_ADMIN");
 
-        assertThat(menus).contains("admin", "stats");
+        assertThat(menus).contains("admin", "stats").doesNotContain("archive", "fund", "content");
         assertThat(apis).contains("role:manage", "user:manage");
         assertThat(apis).doesNotContain("adoption:audit", "expense:review");
     }
@@ -81,7 +81,7 @@ class RolePermissionServiceTest {
         RolePermissionService service = service();
 
         assertThat(service.menusFor(Set.of("STUDENT", "VOLUNTEER")))
-                .containsExactly("home", "archive", "adopt", "report", "fund", "volunteer", "content", "me");
+                .containsExactly("home", "archive", "adopt", "report", "fund", "volunteer", "notice", "content", "me");
     }
 
     private static SysRolePermission row(String roleCode, String permCode) {

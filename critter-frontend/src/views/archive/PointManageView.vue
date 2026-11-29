@@ -6,6 +6,7 @@ import { BizError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import PageHero from '@/components/PageHero.vue'
 import SectionTabs from '@/components/SectionTabs.vue'
+import { ARCHIVE_TABS } from '@/constants/navigation'
 import PageState from '@/components/PageState.vue'
 import PanelCard from '@/components/PanelCard.vue'
 import type { PointAdminView } from '@/api/types'
@@ -107,8 +108,32 @@ async function remove(point: PointAdminView): Promise<void> {
   }
 }
 
-function toggleEnabled(point: PointAdminView): void {
-  openEdit(point)
+async function toggleEnabled(point: PointAdminView): Promise<void> {
+  if (point.enabled) {
+    try {
+      await ElMessageBox.confirm(
+        `停用点位「${point.name}」后，新建档案/巡查/上报将不能再选择该点位，已有记录不受影响。确认停用？`,
+        '停用点位',
+        { confirmButtonText: '确认停用', cancelButtonText: '取消', type: 'warning' },
+      )
+    } catch {
+      return
+    }
+  }
+  try {
+    await archiveApi.updatePoint(point.id, {
+      pointName: point.name,
+      area: point.area,
+      x: point.x,
+      y: point.y,
+      enabled: !point.enabled,
+      note: point.note,
+    })
+    ElMessage.success(point.enabled ? '点位已停用' : '点位已启用')
+    await load()
+  } catch (error) {
+    ElMessage.error(error instanceof BizError ? error.message : '操作失败')
+  }
 }
 
 onMounted(load)
@@ -118,30 +143,21 @@ onMounted(load)
   <div>
     <PageHero
       title="点位维护"
-      desc="点位只停用不误删：有动物、群体、目击、上报或巡查引用时，后端返回 30413，只能把 enabled 置为 false。"
     >
       <template #actions>
         <button class="btn ghost" type="button" :disabled="loading" @click="load">刷新</button>
-        <button v-if="auth.isAdmin" class="btn" type="button" @click="openEdit()">新增点位</button>
+        <button v-if="auth.isAnimalAdmin" class="btn" type="button" @click="openEdit()">新增点位</button>
       </template>
     </PageHero>
 
-    <SectionTabs
-      :items="[
-        { label: '个体档案', path: '/animals', matchPrefix: true },
-        { label: '群体档案', path: '/groups' },
-        { label: '物种名录', path: '/species' },
-        { label: '点位维护', path: '/points' },
-        { label: '巡查记录', path: '/patrols' },
-      ]"
-    />
+    <SectionTabs :items="ARCHIVE_TABS" />
 
-    <div v-if="!auth.isAdmin" class="notice" style="margin-bottom: 16px">
-      点位维护需要管理员身份；当前账号只能查看公开点位。
+    <div v-if="!auth.isAnimalAdmin" class="notice" style="margin-bottom: 16px">
+      需管理员权限
     </div>
 
-    <PageState :loading="loading" :error="errorText" :empty="!points.length" empty-text="暂无点位">
-      <PanelCard title="点位与引用" :more="`${points.length} 个`">
+    <PageState :loading="loading" :error="errorText" :empty="!points.length">
+      <PanelCard title="点位与引用">
         <div class="table-wrap">
           <table class="native">
             <thead>
@@ -230,7 +246,7 @@ onMounted(load)
           <label>启用状态</label>
           <label class="switch-line">
             <input v-model="form.enabled" type="checkbox" />
-            启用后出现在上报与档案的公开点位下拉
+            
           </label>
         </div>
         <div class="field form-span-2">

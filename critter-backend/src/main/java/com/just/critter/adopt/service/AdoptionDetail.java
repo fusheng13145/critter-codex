@@ -24,5 +24,6 @@ public record AdoptionDetail(
         String certificateNo,
         LocalDateTime payDeadline,
         LocalDateTime createdAt,
-        List<AdoptionPaymentRecord> payments) {
+        List<AdoptionPaymentRecord> payments,
+        List<AdoptionTimelineEvent> timeline) {
 }

@@ -58,6 +58,8 @@ class AuthFlowTest {
     private AuditLogService audit;
     @Mock
     private RolePermissionService rolePermissions;
+    @Mock
+    private VerificationMailService verificationMail;
 
     private final KeyValueStore store = new MemoryKeyValueStore();
     private final PasswordHasher hasher = new PasswordHasher();
@@ -81,11 +83,10 @@ class AuthFlowTest {
         properties.getSecurity().setJwtSecret("qingyan-wanling-test-secret-key-for-unit-only");
         properties.getRegister().setCodeTtlSeconds(300);
         properties.getRegister().setExposeVerificationCode(true);
-        properties.getRegister().setAllowedEmailDomains("just.edu.cn,stu.just.edu.cn");
         properties.getLogin().setMaxFailures(5);
         properties.getLogin().setLockSeconds(600);
         service = new AuthService(users, userRoles, roster, hasher, new AesCipher(properties), jwt,
-                store, audit, properties, rolePermissions);
+                store, audit, properties, rolePermissions, verificationMail);
 
         student = new SysUser();
         student.setId(1001L);
@@ -231,7 +232,7 @@ class AuthFlowTest {
         });
 
         AuthDtos.RegisterResponse response = service.register(new AuthDtos.RegisterRequest(
-                "2023010106", "2023010106@stu.just.edu.cn", "Qy@2026aa", "何桨", null, null));
+                "2023010106", "2023010106@stu.just.edu.cn", "Qy@2026aa", "何桨", "南京林业大学", "林学院", null));
 
         assertThat(response.status()).isEqualTo("PENDING");
         assertThat(response.devCode()).hasSize(6);
@@ -240,15 +241,14 @@ class AuthFlowTest {
     }
 
     @Test
-    @DisplayName("注册校验：外校邮箱 30301 并定位到 email 字段")
+    @DisplayName("注册校验：名单外学号 30202")
     void register_rejects_external_email_domain() {
         assertThatThrownBy(() -> service.register(new AuthDtos.RegisterRequest(
-                "2023010106", "someone@qq.com", "Qy@2026aa", "何桨", null, null)))
+                "2023010106", "someone@qq.com", "Qy@2026aa", "何桨", "南京林业大学", "林学院", null)))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> {
                     BusinessException biz = (BusinessException) ex;
-                    assertThat(biz.getCode()).isEqualTo(ErrorCode.PARAM_INVALID.getCode());
-                    assertThat(String.valueOf(biz.getData())).contains("email");
+                    assertThat(biz.getCode()).isEqualTo(ErrorCode.STUDENT_NO_NOT_IN_ROSTER.getCode());
                 });
     }
 
@@ -258,7 +258,7 @@ class AuthFlowTest {
         when(users.selectCount(any())).thenReturn(1L);
 
         assertThatThrownBy(() -> service.register(new AuthDtos.RegisterRequest(
-                "2023019001", "new@stu.just.edu.cn", "Qy@2026aa", "重复学号", null, null)))
+                "2023019001", "new@stu.just.edu.cn", "Qy@2026aa", "重复学号", "南京林业大学", "林学院", null)))
                 .extracting(ex -> ((BusinessException) ex).getCode())
                 .isEqualTo(ErrorCode.STUDENT_NO_REGISTERED.getCode());
     }
@@ -270,7 +270,7 @@ class AuthFlowTest {
         when(roster.selectOne(any())).thenReturn(null);
 
         assertThatThrownBy(() -> service.register(new AuthDtos.RegisterRequest(
-                "2099999999", "unknown@stu.just.edu.cn", "Qy@2026aa", "名单外", null, null)))
+                "2099999999", "unknown@stu.just.edu.cn", "Qy@2026aa", "名单外", "南京林业大学", "林学院", null)))
                 .extracting(ex -> ((BusinessException) ex).getCode())
                 .isEqualTo(ErrorCode.STUDENT_NO_NOT_IN_ROSTER.getCode());
     }

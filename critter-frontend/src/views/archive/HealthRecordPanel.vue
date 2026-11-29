@@ -86,7 +86,7 @@ watch(() => props.code, load, { immediate: true })
 </script>
 
 <template>
-  <PanelCard title="健康与防疫记录" :more="`共 ${records.length} 条`">
+  <PanelCard title="健康与防疫记录">
     <template #extra>
       <button v-if="editable" class="btn sm ghost" type="button" @click="openCreate">登记记录</button>
     </template>
@@ -95,28 +95,27 @@ watch(() => props.code, load, { immediate: true })
       :loading="loading"
       :error="errorText"
       :empty="!records.length"
-      empty-text="暂无疫苗、驱虫、体重或病史记录"
     >
       <ul class="list">
-        <li v-for="record in records" :key="record.id">
-          <span class="dot" :class="{ gray: !record.reminderDue }" />
+        <li v-for="record in records" :key="record.id" :class="{ overdue: record.overdue }">
+          <span class="dot" :class="{ gray: !record.reminderDue && !record.overdue }" />
           <span class="grow">
             <b>{{ record.typeLabel || healthTypeLabel(record.type) }}</b>
             <span class="record-result">{{ record.result }}</span>
             <span v-if="record.nextDate" class="muted record-next">
               下次 {{ dateOnly(record.nextDate) }}
-              <span v-if="record.daysUntilNext !== null" class="muted">（{{ record.daysUntilNext }} 天）</span>
+              <span v-if="record.overdue" class="danger-text">（已逾期）</span>
+              <span v-else-if="record.daysUntilNext !== null" class="muted">（{{ record.daysUntilNext }} 天）</span>
             </span>
           </span>
-          <span v-if="record.reminderDue" class="tag warn">临期</span>
+          <span v-if="record.overdue" class="tag danger">逾期</span>
+          <span v-else-if="record.reminderDue" class="tag warn">临期</span>
           <span class="time">{{ dateTime(record.recordedAt) }}</span>
         </li>
       </ul>
     </PageState>
 
-    <div class="footnote" style="text-align: left">
-      GET /animals/{code}/health 登录可见；POST 仅 ANIMAL_ADMIN / SYSTEM_ADMIN。
-    </div>
+
 
     <el-dialog v-model="dialogVisible" title="登记健康记录" width="560px" append-to-body>
       <div class="field">
@@ -148,7 +147,7 @@ watch(() => props.code, load, { immediate: true })
       <div class="field">
         <label>下次计划日期</label>
         <input v-model="form.nextDate" class="input" type="date" />
-        <div class="footnote" style="text-align: left">疫苗记录建议填写，三天内会在列表显示“临期”角标。</div>
+
       </div>
 
       <template #footer>
@@ -175,5 +174,13 @@ watch(() => props.code, load, { immediate: true })
 .field label b {
   color: var(--danger);
   font-weight: 500;
+}
+
+.danger-text {
+  color: var(--danger);
+}
+
+li.overdue .grow b {
+  color: var(--danger);
 }
 </style>

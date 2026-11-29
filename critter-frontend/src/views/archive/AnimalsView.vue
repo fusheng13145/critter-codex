@@ -7,6 +7,7 @@ import { BizError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import PageHero from '@/components/PageHero.vue'
 import SectionTabs from '@/components/SectionTabs.vue'
+import { ARCHIVE_TABS } from '@/constants/navigation'
 import PageState from '@/components/PageState.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import AuthImage from '@/components/AuthImage.vue'
@@ -19,6 +20,7 @@ import {
   fileIdFromUrl,
   genderLabel,
 } from '@/utils/domain'
+import { colorLabel, ensureAnimalColors } from '@/utils/animalColors'
 import type { AnimalSummary, PageData, PointView } from '@/api/types'
 
 /**
@@ -44,7 +46,7 @@ const pageData = ref<PageData<AnimalSummary>>({
   page: { page: 1, size: 15, total: 0, pages: 0 },
 })
 const points = ref<PointView[]>([])
-const loading = ref(false)
+const loading = ref(true)
 const errorText = ref('')
 const createVisible = ref(false)
 
@@ -91,6 +93,12 @@ function reset(): void {
   load()
 }
 
+/** 卡片简介：取识别特征首句，去掉种子数据里拼接的编号/志愿者尾巴。 */
+function brief(features: string): string {
+  if (!features) return ''
+  return features.split(/[；;]/)[0]?.trim() ?? ''
+}
+
 function onCreated(code: string): void {
   ElMessage.success(`已创建 ${code}`)
   search()
@@ -103,7 +111,9 @@ function changePage(page: number): void {
 
 onMounted(() => {
   loadPoints()
-  load()
+  ensureAnimalColors()
+    .catch(() => undefined)
+    .then(() => load())
 })
 </script>
 
@@ -111,23 +121,14 @@ onMounted(() => {
   <div>
     <PageHero
       title="生物档案"
-      desc="个体、群体、出现记录三层分开建档；个体档案按编号贯穿救助、认养与资金流向。"
     >
       <template #actions>
         <button class="btn ghost" type="button" :disabled="loading" @click="load">刷新</button>
-        <button v-if="auth.isAdmin" class="btn" type="button" @click="createVisible = true">新建档案</button>
+        <button v-if="auth.isAnimalAdmin" class="btn" type="button" @click="createVisible = true">新建档案</button>
       </template>
     </PageHero>
 
-    <SectionTabs
-      :items="[
-        { label: '个体档案', path: '/animals', matchPrefix: true },
-        { label: '群体档案', path: '/groups' },
-        { label: '物种名录', path: '/species' },
-        { label: '点位维护', path: '/points' },
-        { label: '巡查记录', path: '/patrols' },
-      ]"
-    />
+    <SectionTabs :items="ARCHIVE_TABS" />
 
     <div class="toolbar">
       <input
@@ -156,7 +157,7 @@ onMounted(() => {
         <option value="true">已认养</option>
         <option value="false">未认养</option>
       </select>
-      <button class="btn sm" type="button" @click="search">筛选</button>
+      <button class="btn sm" type="button" @click="search">查询</button>
       <button class="btn sm ghost" type="button" @click="reset">重置</button>
       <span class="muted result-count">共 {{ pageData.page.total }} 只 · 按更新时间倒序</span>
     </div>
@@ -165,56 +166,44 @@ onMounted(() => {
       :loading="loading"
       :error="errorText"
       :empty="!pageData.list.length"
-      empty-text="当前筛选条件下没有档案"
     >
-      <div class="table-wrap">
-        <table class="native">
-          <thead>
-            <tr>
-              <th style="width: 58px">照片</th>
-              <th>编号 / 昵称</th>
-              <th>类别</th>
-              <th>点位</th>
-              <th>状态</th>
-              <th>照护</th>
-              <th>更新</th>
-              <th style="width: 86px">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="animal in pageData.list" :key="animal.code">
-              <td>
-                <div class="animal-thumb">
-                  <AuthImage :file-id="fileIdFromUrl(animal.coverUrl)" :alt="animal.name ?? animal.code" />
-                </div>
-              </td>
-              <td>
-                <div class="animal-code mono">{{ animal.code }}</div>
-                <div class="animal-name">{{ animal.name || '未命名' }}</div>
-              </td>
-              <td>
-                <div>{{ categoryLabel(animal.category) }} · {{ genderLabel(animal.gender) }}</div>
-                <div class="muted small">{{ animal.color }}{{ animal.estimatedAge !== null ? ` · ${animal.estimatedAge} 岁` : '' }}</div>
-              </td>
-              <td>{{ animal.point?.name ?? '—' }}</td>
-              <td>
-                <StatusTag :code="animal.status" :label="animalStatusLabel(animal.status)" />
-              </td>
-              <td>
-                <div class="tag-row">
-                  <span class="tag" :class="{ gray: !animal.neutered }">{{ animal.neutered ? '已绝育' : '未绝育' }}</span>
-                  <span class="tag" :class="{ gray: !animal.adopted }">{{ animal.adopted ? '已认养' : '未认养' }}</span>
-                </div>
-              </td>
-              <td class="muted small">{{ dateOnly(animal.updatedAt) }}</td>
-              <td>
-                <button class="btn sm link" type="button" @click="router.push(`/animals/${animal.code}`)">
-                  查看
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="masonry">
+        <article
+          v-for="animal in pageData.list"
+          :key="animal.code"
+          class="animal-card"
+          @click="router.push(`/animals/${animal.code}`)"
+        >
+          <div class="card-cover">
+            <AuthImage :file-id="fileIdFromUrl(animal.coverUrl)" :alt="animal.name ?? animal.code" fit="cover" />
+            <span class="card-status">
+              <StatusTag :code="animal.status" :label="animalStatusLabel(animal.status)" />
+            </span>
+          </div>
+          <div class="card-body">
+            <div class="card-title">
+              <div class="card-name">{{ animal.name || '未命名' }}</div>
+              <div class="card-code mono">{{ animal.code }}</div>
+            </div>
+            <div class="card-meta">
+              <span>{{ categoryLabel(animal.category) }} · {{ genderLabel(animal.gender) }}</span>
+              <span>{{ colorLabel(animal.color) }}</span>
+              <span v-if="animal.estimatedAge !== null">{{ animal.estimatedAge }} 岁</span>
+              <span>{{ animal.point?.name ?? '待补充点位' }}</span>
+            </div>
+            <p v-if="brief(animal.features)" class="card-desc">{{ brief(animal.features) }}</p>
+            <div class="card-tags">
+              <span class="tag" :class="{ gray: !animal.neutered }">{{ animal.neutered ? '已绝育' : '未绝育' }}</span>
+              <span class="tag" :class="{ gray: !animal.adopted }">{{ animal.adopted ? '已认养' : '未认养' }}</span>
+            </div>
+            <div class="card-foot">
+              <span class="muted small">更新 {{ dateOnly(animal.updatedAt) }}</span>
+              <button class="btn sm link" type="button" @click.stop="router.push(`/animals/${animal.code}`)">
+                查看详情
+              </button>
+            </div>
+          </div>
+        </article>
       </div>
 
       <el-pagination
@@ -238,30 +227,120 @@ onMounted(() => {
   font-size: 12px;
 }
 
-.animal-thumb {
-  width: 46px;
-  height: 46px;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
+.masonry {
+  columns: 4;
+  column-gap: 16px;
+}
+
+.animal-card {
+  break-inside: avoid;
+  margin-bottom: 16px;
+  background: var(--panel);
   border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  cursor: pointer;
+  transition: 0.15s;
 }
 
-.animal-code {
-  font-size: 11px;
+.animal-card:hover {
+  border-color: var(--accent-2);
+  box-shadow: 0 10px 26px rgba(42, 80, 65, 0.12);
 }
 
-.animal-name {
+.card-cover {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: var(--chip);
+}
+
+.card-status {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.card-body {
+  padding: 14px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.card-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.card-name {
   font-weight: 600;
-  margin-top: 1px;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-code {
+  font-size: 11px;
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+
+.card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.card-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #33484d;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.card-tags {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 2px;
 }
 
 .small {
   font-size: 11px;
 }
 
-.tag-row {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
+@media (max-width: 1100px) {
+  .masonry {
+    columns: 3;
+  }
+}
+
+@media (max-width: 760px) {
+  .masonry {
+    columns: 2;
+  }
+}
+
+@media (max-width: 520px) {
+  .masonry {
+    columns: 1;
+  }
 }
 </style>

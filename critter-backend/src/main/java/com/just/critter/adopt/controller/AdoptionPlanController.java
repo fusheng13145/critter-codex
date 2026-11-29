@@ -60,7 +60,7 @@ public class AdoptionPlanController {
 
     private CurrentUser requireAdmin() {
         CurrentUser current = AuthContext.require();
-        if (!(current.isAdmin() || current.isSystemAdmin())) {
+        if (!current.isAnimalAdmin()) {
             throw new BusinessException(ErrorCode.ROLE_MISMATCH);
         }
         return current;

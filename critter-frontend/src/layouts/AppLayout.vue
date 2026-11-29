@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
+import brandMark from '@/assets/brand-mark-white.png'
 
 /**
  * 全站外壳：侧栏 + 顶栏（原型"青绿自然"）。
@@ -22,6 +23,7 @@ const ICONS: Record<string, string> = {
   fund: '¥',
   medical: '✚',
   volunteer: '✿',
+  notice: '▦',
   content: '✉',
   stats: '◔',
   admin: '⚙',
@@ -81,13 +83,9 @@ onMounted(() => {
   <div class="app" :class="{ collapsed }">
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-mark">青</div>
-        <div>
-          <b>青檐万灵册</b>
-          <small>校园生物档案与救助平台</small>
-        </div>
+        <img class="brand-mark" :src="brandMark" alt="青檐万灵册" />
+        <b>青檐万灵册</b>
       </div>
-      <div class="theme-tag">青绿自然 · 统一风格</div>
       <nav>
         <button
           v-for="menu in menus"
@@ -101,19 +99,15 @@ onMounted(() => {
           <span>{{ menu.title }}</span>
         </button>
       </nav>
-      <div class="side-foot">
-        三人小组 · A 身份与看板<br />
-        B 档案与资金 · C 认养与医疗
-      </div>
     </aside>
 
     <div class="main">
       <header class="topbar">
-        <div class="crumb">青檐万灵册 / <b>{{ crumb }}</b></div>
+        <div class="crumb"><b>{{ crumb }}</b></div>
         <div class="top-actions">
           <span class="pill">{{ auth.user?.primaryRoleLabel ?? '游客' }}</span>
           <span class="muted" style="font-size: 12px">{{ today }}</span>
-          <el-dropdown trigger="click" @command="handleCommand">
+          <el-dropdown trigger="click" popper-class="user-menu" placement="bottom-end" @command="handleCommand">
             <span class="avatar" :title="auth.displayName">{{ auth.avatarText }}</span>
             <template #dropdown>
               <el-dropdown-menu>

@@ -73,7 +73,26 @@ public class HealthService {
                         .orderByDesc(HealthRecord::getId));
 
         LocalDate today = LocalDate.now(clock);
-        return records.stream().map(record -> toView(record, today)).toList();
+        List<HealthRecordView> views = records.stream().map(record -> toView(record, today)).toList();
+        // 逾期未执行记录置顶；逾期组内按计划日期升序（越临近/越逾期越靠前），
+        // 其余记录按记录时间倒序。
+        List<HealthRecordView> sorted = new java.util.ArrayList<>(views);
+        sorted.sort(this::compareByPriority);
+        return sorted;
+    }
+
+    private int compareByPriority(HealthRecordView a, HealthRecordView b) {
+        int overdue = Boolean.compare(b.overdue(), a.overdue());
+        if (overdue != 0) {
+            return overdue;
+        }
+        if (a.overdue() && b.overdue()) {
+            int date = a.nextDate().compareTo(b.nextDate());
+            if (date != 0) {
+                return date;
+            }
+        }
+        return b.recordedAt().compareTo(a.recordedAt());
     }
 
     private LocalDateTime validate(AddHealthRecordCommand command) {
@@ -114,8 +133,10 @@ public class HealthService {
     private HealthRecordView toView(HealthRecord record, LocalDate today) {
         Integer daysUntil = record.getNextDate() == null ? null
                 : (int) ChronoUnit.DAYS.between(today, record.getNextDate());
-        boolean reminderDue = record.getType() == HealthType.VACCINE
-                && daysUntil != null && daysUntil <= REMINDER_DAYS;
+        boolean dueType = record.getType() == HealthType.VACCINE
+                || record.getType() == HealthType.MEDICATION;
+        boolean overdue = daysUntil != null && daysUntil < 0;
+        boolean reminderDue = dueType && daysUntil != null && daysUntil <= REMINDER_DAYS;
         return new HealthRecordView(
                 record.getId(),
                 record.getType(),
@@ -124,6 +145,7 @@ public class HealthService {
                 record.getResult(),
                 record.getNextDate(),
                 reminderDue,
+                overdue,
                 daysUntil,
                 record.getOperatorId(),
                 toOffset(record.getCreatedAt()));

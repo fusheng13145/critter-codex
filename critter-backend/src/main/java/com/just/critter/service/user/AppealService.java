@@ -9,9 +9,13 @@ import com.just.critter.mapper.SysUserMapper;
 import com.just.critter.support.exception.BusinessException;
 import com.just.critter.support.exception.ErrorCode;
 import com.just.critter.support.log.AuditLogService;
+import com.just.critter.support.security.AuthContext;
+import com.just.critter.support.security.CurrentUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -78,6 +82,71 @@ public class AppealService {
                 null, Map.of("appealId", appeal.getId(), "ip", ip == null ? "" : ip));
 
         return toView(appeal, "申诉已提交，管理员核实后会通过站内公告或你留下的联系方式回复");
+    }
+
+    /** 后台申诉队列：可按状态过滤，默认全部，最新在前。 */
+    public List<AppealDtos.AppealView> listAll(String status) {
+        List<SysAppeal> rows = appealMapper.selectList(Wrappers.<SysAppeal>lambdaQuery()
+                .eq(status != null && !status.isBlank(), SysAppeal::getStatus, status)
+                .orderByDesc(SysAppeal::getId));
+        return rows.stream().map(this::toView).toList();
+    }
+
+    /**
+     * 处置申诉：通过则解除禁用、恢复账号为正常；驳回须填不少于 5 字理由。
+     * 申诉人此刻登不进来，操作人从鉴权上下文取，留痕到审计日志。
+     */
+    @Transactional
+    public AppealDtos.AppealView handle(long appealId, boolean approve, String note) {
+        SysAppeal appeal = appealMapper.selectById(appealId);
+        if (appeal == null) {
+            throw new BusinessException(ErrorCode.RECORD_NOT_FOUND);
+        }
+        if (!STATUS_PENDING.equals(appeal.getStatus())) {
+            throw new BusinessException(ErrorCode.AUDIT_CONFLICT);
+        }
+        if (!approve && (note == null || note.trim().length() < 5)) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID.getCode(), "驳回申诉须填写不少于 5 字的理由");
+        }
+
+        CurrentUser actor = AuthContext.require();
+        String target = approve ? "ACCEPTED" : "REJECTED";
+        SysAppeal patch = new SysAppeal();
+        patch.setId(appealId);
+        patch.setStatus(target);
+        patch.setHandledBy(actor.id());
+        patch.setHandledAt(LocalDateTime.now());
+        patch.setHandleNote(note == null ? "" : note.trim());
+        appealMapper.updateById(patch);
+
+        if (approve) {
+            SysUser user = userMapper.selectOne(Wrappers.<SysUser>lambdaQuery()
+                    .eq(SysUser::getUserNo, appeal.getUserNo()).last("limit 1"));
+            if (user != null) {
+                userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
+                        .eq(SysUser::getId, user.getId())
+                        .set(SysUser::getStatus, "ACTIVE")
+                        .set(SysUser::getLockedUntil, null));
+            }
+        }
+
+        auditLog.success(approve ? "APPEAL_ACCEPT" : "APPEAL_REJECT", "sys_appeal",
+                String.valueOf(appealId), Map.of("status", "PENDING"),
+                Map.of("status", target, "note", note == null ? "" : note.trim()));
+
+        return toView(appealMapper.selectById(appealId));
+    }
+
+    private AppealDtos.AppealView toView(SysAppeal appeal) {
+        String label = switch (appeal.getStatus()) {
+            case "PENDING" -> "待处理";
+            case "ACCEPTED" -> "已通过";
+            case "REJECTED" -> "已驳回";
+            default -> appeal.getStatus();
+        };
+        return new AppealDtos.AppealView(appeal.getId(), appeal.getUserNo(), appeal.getReason(),
+                appeal.getContact(), appeal.getStatus(), label, appeal.getIp(), appeal.getCreatedAt(),
+                appeal.getHandledAt(), appeal.getHandleNote());
     }
 
     private AppealDtos.AppealResponse toView(SysAppeal appeal, String message) {

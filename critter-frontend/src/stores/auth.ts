@@ -44,6 +44,10 @@ export const useAuthStore = defineStore('auth', {
       const roles = state.user?.roles ?? []
       return roles.includes('ANIMAL_ADMIN') || roles.includes('SYS_ADMIN') || roles.includes('SYSTEM_ADMIN')
     },
+    /** 动物管理员：业务档案维护、上报受理、工单/认养/支出审核等业务操作责任人。 */
+    isAnimalAdmin(state): boolean {
+      return (state.user?.roles ?? []).includes('ANIMAL_ADMIN')
+    },
     isSystemAdmin(state): boolean {
       const roles = state.user?.roles ?? []
       // 接口文档用 SYS_ADMIN，库里历史种子用 SYSTEM_ADMIN，两种都认

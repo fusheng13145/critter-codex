@@ -2,13 +2,17 @@ package com.just.critter.adopt;
 
 import com.just.critter.adopt.domain.AdoptionPeriod;
 import com.just.critter.adopt.domain.AdoptionStatus;
+import com.just.critter.adopt.domain.VisitStatus;
 import com.just.critter.adopt.repository.AdoptionRepository;
+import com.just.critter.adopt.repository.AdoptionVisitRepository;
 import com.just.critter.adopt.service.AdoptionDetail;
 import com.just.critter.adopt.service.AdoptionQueryService;
 import com.just.critter.adopt.service.AdoptionSummary;
 import com.just.critter.adopt.service.CertificateView;
 import com.just.critter.adopt.service.AdoptionDetailRecord;
 import com.just.critter.adopt.service.AdoptionPaymentRecord;
+import com.just.critter.adopt.service.AdoptionTimelineEvent;
+import com.just.critter.adopt.service.AdoptionVisitRecord;
 import com.just.critter.support.api.PageQuery;
 import com.just.critter.support.api.PageResult;
 import com.just.critter.support.exception.BusinessException;
@@ -32,12 +36,15 @@ class AdoptionQueryServiceTests {
 
     private static final String ADOPTION_NO = "AD20261121003";
     private AdoptionRepository adoptions;
+    private AdoptionVisitRepository visits;
     private AdoptionQueryService service;
 
     @BeforeEach
     void setUp() {
         adoptions = mock(AdoptionRepository.class);
-        service = new AdoptionQueryService(adoptions);
+        visits = mock(AdoptionVisitRepository.class);
+        when(visits.findByAdoption(org.mockito.ArgumentMatchers.anyLong())).thenReturn(List.of());
+        service = new AdoptionQueryService(adoptions, visits);
     }
 
     @Test
@@ -80,6 +87,10 @@ class AdoptionQueryServiceTests {
                 new AdoptionPaymentRecord("PAY20261121001", 3000,
                         LocalDateTime.of(2026, 11, 21, 10, 0), List.of("F20261121001"),
                         "线下转账", LocalDateTime.of(2026, 11, 21, 10, 5))));
+        when(visits.findByAdoption(101L)).thenReturn(List.of(
+                new AdoptionVisitRecord(51L, 101L, 1001L, "CAT-2026-031",
+                        LocalDateTime.of(2026, 11, 22, 14, 0), "想看看三花", VisitStatus.PENDING,
+                        null, null, LocalDateTime.of(2026, 11, 21, 16, 0))));
 
         AdoptionDetail detail = service.detail(ADOPTION_NO, 1001L, false);
 
@@ -87,6 +98,8 @@ class AdoptionQueryServiceTests {
         assertThat(detail.certificateNo()).isEqualTo("QYWL-AD-2026-0031");
         assertThat(detail.payments()).hasSize(1);
         assertThat(detail.payments().get(0).paidAmount()).isEqualTo(3000);
+        assertThat(detail.timeline()).extracting(AdoptionTimelineEvent::type)
+                .containsExactlyInAnyOrder("RELATION_CREATED", "CERTIFIED", "PAYMENT", "VISIT");
     }
 
     @Test

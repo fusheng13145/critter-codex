@@ -32,7 +32,7 @@ public class VisitController {
     }
 
     @PostMapping
-    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<VisitRegistration> register(@RequestBody VisitCreateRequest request) {
         return Result.ok(visitService.register(new VisitCommand(
                 request.animalId(), request.orderId(), request.clinicId(), request.visitedAt(),
@@ -47,7 +47,7 @@ public class VisitController {
     }
 
     @PutMapping("/{no}")
-    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<VisitDetail> update(@PathVariable String no,
                                       @RequestBody VisitUpdateRequest request) {
         return Result.ok(visitService.update(no, request.toCommand(), AuthContext.require().id()));

@@ -3,26 +3,25 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import * as statsApi from '@/api/stats'
 import * as logApi from '@/api/log'
-import * as noticeApi from '@/api/notices'
+import * as userApi from '@/api/user'
+import * as fileApi from '@/api/file'
+import * as noticesApi from '@/api/notices'
 import { BizError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import PageHero from '@/components/PageHero.vue'
 import MetricCard from '@/components/MetricCard.vue'
 import PanelCard from '@/components/PanelCard.vue'
+import PageState from '@/components/PageState.vue'
 import BarChart from '@/components/BarChart.vue'
-import {
-  actionLabel,
-  moneyShort,
-  noticeCategoryLabel,
-  noticeCategoryTag,
-  relativeTime,
-  statusLabel,
-} from '@/utils/format'
-import type { BiologyStats, EfficiencyStats, FundStats, LogItem, NoticeItem } from '@/api/types'
+import { actionLabel, dateTime, moneyShort, noticeCategoryLabel, noticeCategoryTag, relativeTime, roleLabel, statusLabel } from '@/utils/format'
+import type { AppealView, ApplicationItem, BiologyStats, EfficiencyStats, FundStats, LogItem, NoticeItem } from '@/api/types'
 
 /**
- * P01 工作台：数字全部来自 /stats/*（A 的统计接口），没有假图。
- * 资金与效率只对管理员开放，学生看到的是"我的身份 + 快捷入口"，这是权限而不是缺数据。
+ * P01 工作台：数字全部来自后端接口，没有假图。
+ * 两类管理员职责不同，工作台口径也分开：
+ *  - 系统管理员：用户、身份申请、操作日志等治理视角；
+ *  - 动物管理员：档案、绝育、认养、资金与业务待办等业务视角。
+ * 学生看到的是自己的生物统计面，这是权限与职责差异，不是缺数据。
  */
 
 const auth = useAuthStore()
@@ -32,18 +31,22 @@ const biology = ref<BiologyStats | null>(null)
 const fund = ref<FundStats | null>(null)
 const efficiency = ref<EfficiencyStats | null>(null)
 const logs = ref<LogItem[]>([])
-const highlights = ref<NoticeItem[]>([])
 const loading = ref(true)
 const denied = ref('')
 
-const greeting = computed(() => {
-  const hour = new Date().getHours()
-  if (hour < 6) return '夜深了'
-  if (hour < 11) return '早上好'
-  if (hour < 14) return '中午好'
-  if (hour < 18) return '下午好'
-  return '晚上好'
-})
+/** 系统管理员视角：用户规模与待审身份申请。 */
+const usersTotal = ref(0)
+const usersActive = ref(0)
+const usersDisabled = ref(0)
+const pendingApplications = ref<ApplicationItem[]>([])
+const appealRows = ref<AppealView[]>([])
+const failedLogsTotal = ref(0)
+
+/** 动物管理员视角：待审素材数量。 */
+const pendingMedia = ref(0)
+
+/** 公告速递：公开接口，置顶优先由后端排序，工作台只取前 5 条。 */
+const notices = ref<NoticeItem[]>([])
 
 const monthPoints = computed(() =>
   (biology.value?.months ?? []).map((item) => ({
@@ -54,6 +57,14 @@ const monthPoints = computed(() =>
 
 const currentMonthNew = computed(() => biology.value?.months.at(-1)?.newAnimals ?? 0)
 
+const pendingAppeals = computed(() =>
+  pendingApplications.value.filter((item) => item.status === 'PENDING'),
+)
+
+const pendingAppealCount = computed(() =>
+  appealRows.value.filter((item) => item.status === 'PENDING').length,
+)
+
 const today = new Date()
 const monthRaised = computed(() => {
   const prefix = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
@@ -61,62 +72,31 @@ const monthRaised = computed(() => {
   return row?.raisedAmount ?? 0
 })
 
-/** 待办数字为 0 时不再拼"0 个待审核"，避免读起来像缺数据。 */
-const heroDesc = computed(() => {
-  if (!auth.isAdmin) {
-    return '你有上报、认养与留言的完整权限；需要治理类操作时请联系社团管理员。'
-  }
-  if (!efficiency.value) {
-    return '正在读取待办与统计…'
-  }
-  const parts: string[] = []
-  if (efficiency.value.reports.pending > 0) parts.push(`${efficiency.value.reports.pending} 条上报待受理`)
-  if (efficiency.value.pendingAdoptions > 0) parts.push(`${efficiency.value.pendingAdoptions} 个认养申请待审核`)
-  if (efficiency.value.pendingExpenses > 0) parts.push(`${efficiency.value.pendingExpenses} 笔支出待复核`)
-  if (efficiency.value.orders.timeout > 0) parts.push(`${efficiency.value.orders.timeout} 单工单已超时`)
-  if (parts.length === 0) {
-    return '今天没有待办，主链路队列是空的。让每一只校园生灵都被看见。'
-  }
-  return `今天有 ${parts.join('、')}。让每一只校园生灵都被看见。`
-})
+/** 待办只给"哪一类、多少件、去哪处理"，判定依据留在对应列表页。 */
+interface Todo {
+  label: string
+  count: number
+  to: string
+  urgent: boolean
+}
 
-const todos = computed(() => {
+const todos = computed<Todo[]>(() => {
   if (!efficiency.value) return []
-  const items: { text: string; tag: string; warn: boolean; to: string }[] = []
+  const items: Todo[] = []
   if (efficiency.value.reports.pending > 0) {
-    items.push({
-      text: `上报待受理 ${efficiency.value.reports.pending} 条 · 24 小时内需响应`,
-      tag: '待受理',
-      warn: true,
-      to: '/report',
-    })
+    items.push({ label: '上报待受理', count: efficiency.value.reports.pending, to: '/report?tab=queue', urgent: true })
   }
   if (efficiency.value.orders.timeout > 0) {
-    items.push({
-      text: `救助工单超时 ${efficiency.value.orders.timeout} 单 · 需说明原因`,
-      tag: '超时',
-      warn: true,
-      to: '/report',
-    })
+    items.push({ label: '救助工单超时', count: efficiency.value.orders.timeout, to: '/orders', urgent: true })
   }
   if (efficiency.value.pendingExpenses > 0) {
-    items.push({
-      text: `支出待复核 ${efficiency.value.pendingExpenses} 笔 · 超 500 元需双签`,
-      tag: '复核',
-      warn: false,
-      to: '/fund',
-    })
+    items.push({ label: '支出待复核', count: efficiency.value.pendingExpenses, to: '/expenses', urgent: false })
   }
   if (efficiency.value.pendingAdoptions > 0) {
-    items.push({
-      text: `认养申请待审核 ${efficiency.value.pendingAdoptions} 单`,
-      tag: '待办',
-      warn: false,
-      to: '/adopt',
-    })
+    items.push({ label: '认养待审核', count: efficiency.value.pendingAdoptions, to: '/adopt', urgent: false })
   }
-  if (items.length === 0) {
-    items.push({ text: '暂无待办，主链路队列是空的', tag: '清空', warn: false, to: '/' })
+  if (pendingMedia.value > 0) {
+    items.push({ label: '素材待审核', count: pendingMedia.value, to: '/media', urgent: false })
   }
   return items
 })
@@ -124,39 +104,75 @@ const todos = computed(() => {
 async function load(): Promise<void> {
   loading.value = true
   denied.value = ''
-  try {
-    highlights.value = await noticeApi.fetchNoticeHighlights(5)
-  } catch {
-    highlights.value = []
-  }
-  try {
-    biology.value = await statsApi.fetchBiology()
-  } catch (error) {
-    denied.value = error instanceof BizError ? error.message : '统计数据加载失败'
-  }
 
-  if (auth.isAdmin) {
-    try {
-      const [fundData, efficiencyData] = await Promise.all([
-        statsApi.fetchFund(),
-        statsApi.fetchEfficiency(),
-      ])
-      fund.value = fundData
-      efficiency.value = efficiencyData
-    } catch (error) {
-      denied.value = error instanceof BizError ? error.message : '资金统计加载失败'
-    }
-  }
-
+  // 系统管理员走用户 / 申请 / 日志治理视角，不拉动物业务统计；其余角色走生物统计面。
   if (auth.isSystemAdmin) {
     try {
-      const page = await logApi.fetchLogs({ page: 1, size: 5 })
-      logs.value = page.list
+      const [all, active, disabled, appeals, appealList] = await Promise.all([
+        userApi.fetchUsers({ page: 1, size: 1 }),
+        userApi.fetchUsers({ page: 1, size: 1, status: 'ACTIVE' }),
+        userApi.fetchUsers({ page: 1, size: 1, status: 'DISABLED' }),
+        userApi.fetchPendingApplications(),
+        userApi.fetchAppeals(),
+      ])
+      usersTotal.value = all.page.total
+      usersActive.value = active.page.total
+      usersDisabled.value = disabled.page.total
+      pendingApplications.value = appeals
+      appealRows.value = appealList
+    } catch (error) {
+      denied.value = error instanceof BizError ? error.message : '用户数据加载失败'
+    }
+
+    try {
+      const [recent, failed] = await Promise.all([
+        logApi.fetchLogs({ page: 1, size: 5 }),
+        logApi.fetchLogs({ page: 1, size: 1, result: 'FAIL' }),
+      ])
+      logs.value = recent.list
+      failedLogsTotal.value = failed.page.total
     } catch {
       logs.value = []
     }
+  } else {
+    try {
+      biology.value = await statsApi.fetchBiology()
+    } catch (error) {
+      denied.value = error instanceof BizError ? error.message : '统计数据加载失败'
+    }
+
+    // 资金概览与待办队列只服务动物管理员的业务受理，系统管理员不加载。
+    if (auth.isAnimalAdmin) {
+      try {
+        fund.value = await statsApi.fetchFund()
+      } catch (error) {
+        denied.value = error instanceof BizError ? error.message : '资金统计加载失败'
+      }
+      try {
+        efficiency.value = await statsApi.fetchEfficiency()
+      } catch (error) {
+        denied.value = error instanceof BizError ? error.message : '待办统计加载失败'
+      }
+      try {
+        const pending = await fileApi.fetchAuditQueue({ auditStatus: 'PENDING' })
+        pendingMedia.value = pending.length
+      } catch {
+        pendingMedia.value = 0
+      }
+    }
+  }
+  // 公告为公开内容，所有角色都在工作台看到置顶优先的最新公告；加载失败不阻断工作台。
+  try {
+    const noticePage = await noticesApi.fetchNotices({ page: 1, size: 5 })
+    notices.value = noticePage.list
+  } catch {
+    notices.value = []
   }
   loading.value = false
+}
+
+function openNotice(row: NoticeItem): void {
+  void router.push(`/notices/${row.noticeId}`)
 }
 
 onMounted(load)
@@ -164,186 +180,226 @@ onMounted(load)
 
 <template>
   <div>
-    <PageHero :title="`${greeting}，${auth.displayName}`" :desc="heroDesc">
+    <PageHero title="工作台">
       <template #actions>
-        <button v-if="auth.isAdmin" class="btn" type="button" @click="router.push('/admin')">处理待办</button>
-        <button v-else class="btn" type="button" @click="router.push('/report')">我要上报</button>
+        <button v-if="auth.isSystemAdmin" class="btn" type="button" @click="router.push('/admin')">后台管理</button>
+        <button v-else-if="auth.isAnimalAdmin" class="btn" type="button" @click="router.push('/report?tab=queue')">业务受理</button>
+        <button v-else class="btn" type="button" @click="router.push('/report')">上报</button>
       </template>
     </PageHero>
 
     <div v-if="denied" class="notice" style="margin-bottom: 16px">{{ denied }}</div>
 
-    <div v-if="highlights.length" class="home-carousel">
-      <div class="carousel-head">
-        <span class="carousel-title">公示轮播</span>
-        <button class="link-btn" type="button" @click="router.push('/notices')">全部公告 →</button>
-      </div>
-      <el-carousel height="108px" indicator-position="outside" :interval="5000">
-        <el-carousel-item v-for="item in highlights" :key="item.noticeId">
-          <button class="carousel-slide" type="button" @click="router.push(`/notices/${item.noticeId}`)">
-            <div class="slide-meta">
-              <el-tag :type="noticeCategoryTag(item.category)" effect="light" size="small">
-                {{ noticeCategoryLabel(item.category) }}
-              </el-tag>
-              <span v-if="item.pinned" class="tag danger">置顶</span>
-              <span class="muted">{{ item.publishedAt?.slice(0, 10) }}</span>
-            </div>
-            <div class="slide-title">{{ item.title }}</div>
-            <div class="slide-sub">点击查看公告正文</div>
-          </button>
-        </el-carousel-item>
-      </el-carousel>
-    </div>
-
     <div class="metrics">
-      <MetricCard
-        label="在册生物"
-        :value="loading ? '—' : String(biology?.total ?? 0)"
-        sub="本月新增"
-        :sub-strong="loading ? '' : `+${currentMonthNew}`"
-      />
-      <MetricCard
-        label="已绝育"
-        :value="loading ? '—' : String(biology?.neuteredCount ?? 0)"
-        sub="覆盖率"
-        :sub-strong="loading ? '' : `${biology?.neuteredRate ?? 0}%`"
-      />
-      <MetricCard
-        label="生效认养"
-        :value="loading ? '—' : String(biology?.activeAdoptions ?? 0)"
-        sub="覆盖率"
-        :sub-strong="loading ? '' : `${biology?.adoptionCoverage ?? 0}%`"
-      />
-      <MetricCard
-        v-if="auth.isAdmin"
-        label="本月入账"
-        :value="loading ? '—' : moneyShort(monthRaised)"
-        sub="已支出"
-        :sub-strong="moneyShort(fund?.summary.spentAmount ?? 0)"
-      />
-      <MetricCard v-else label="群体 / 出现记录" :value="`${biology?.groupCount ?? 0} / ${biology?.occurrenceCount ?? 0}`" sub="三层口径分开统计" />
+      <!-- 系统管理员：用户与治理视角 -->
+      <template v-if="auth.isSystemAdmin">
+        <MetricCard
+          label="注册用户"
+          :value="loading ? '—' : String(usersTotal)"
+          sub="正常账号"
+          :sub-strong="String(usersActive)"
+        />
+        <MetricCard
+          label="已禁用"
+          :value="loading ? '—' : String(usersDisabled)"
+          sub="账号处置"
+        />
+        <MetricCard
+          label="待审申请"
+          :value="loading ? '—' : String(pendingAppeals.length)"
+          sub="身份叠加"
+        />
+        <MetricCard
+          label="待处理申诉"
+          :value="loading ? '—' : String(pendingAppealCount)"
+          sub="账号救济"
+        />
+        <MetricCard
+          label="失败日志"
+          :value="loading ? '—' : String(failedLogsTotal)"
+          sub="需排查"
+        />
+        <MetricCard
+          label="最近日志"
+          :value="loading ? '—' : String(logs.length)"
+          sub="近 5 条记录"
+        />
+      </template>
+
+      <!-- 动物管理员：动物与活动业务视角 -->
+      <template v-else-if="auth.isAnimalAdmin">
+        <MetricCard
+          label="在册生物"
+          :value="loading ? '—' : String(biology?.total ?? 0)"
+          sub="本月新增"
+          :sub-strong="loading ? '' : `+${currentMonthNew}`"
+        />
+        <MetricCard
+          label="已绝育"
+          :value="loading ? '—' : String(biology?.neuteredCount ?? 0)"
+          sub="覆盖率"
+          :sub-strong="loading ? '' : `${biology?.neuteredRate ?? 0}%`"
+        />
+        <MetricCard
+          label="生效认养"
+          :value="loading ? '—' : String(biology?.activeAdoptions ?? 0)"
+          sub="覆盖率"
+          :sub-strong="loading ? '' : `${biology?.adoptionCoverage ?? 0}%`"
+        />
+        <MetricCard
+          label="本月入账"
+          :value="loading ? '—' : moneyShort(monthRaised)"
+          sub="已支出"
+          :sub-strong="moneyShort(fund?.summary.spentAmount ?? 0)"
+        />
+      </template>
+
+      <!-- 普通角色：个人生物统计面 -->
+      <template v-else>
+        <MetricCard
+          label="在册生物"
+          :value="loading ? '—' : String(biology?.total ?? 0)"
+          sub="本月新增"
+          :sub-strong="loading ? '' : `+${currentMonthNew}`"
+        />
+        <MetricCard
+          label="已绝育"
+          :value="loading ? '—' : String(biology?.neuteredCount ?? 0)"
+          sub="覆盖率"
+          :sub-strong="loading ? '' : `${biology?.neuteredRate ?? 0}%`"
+        />
+        <MetricCard
+          label="生效认养"
+          :value="loading ? '—' : String(biology?.activeAdoptions ?? 0)"
+          sub="覆盖率"
+          :sub-strong="loading ? '' : `${biology?.adoptionCoverage ?? 0}%`"
+        />
+        <MetricCard label="群体 / 出现记录" :value="`${biology?.groupCount ?? 0} / ${biology?.occurrenceCount ?? 0}`" />
+      </template>
     </div>
 
-    <div class="grid2 align-start">
-      <PanelCard title="近半年新增档案" more="单位：只（个体）">
-        <BarChart v-if="monthPoints.length" :points="monthPoints" :alt-from="3" />
-        <div v-else class="muted" style="padding: 20px 0">暂无数据</div>
-        <div class="footnote" style="text-align: left; margin-top: 10px">
-          数据取自 <span class="mono">/stats/biology</span>，与档案列表同源；群体与出现记录不计入此图。
-        </div>
-      </PanelCard>
-
-      <PanelCard v-if="auth.isAdmin" title="待办事项" :more="`共 ${todos.length} 项`">
+    <!-- 公告速递：置顶优先，点击进入详情；全部公告在内容页查看 -->
+    <PanelCard title="公告速递" style="margin-bottom: 16px">
+      <template #extra>
+        <button class="btn sm ghost" type="button" @click="router.push('/notices')">查看全部 →</button>
+      </template>
+      <PageState :empty="notices.length === 0">
         <ul class="list">
-          <li v-for="item in todos" :key="item.text">
-            <span class="dot" :class="{ gray: !item.warn }" />
-            <span class="grow">{{ item.text }}</span>
-            <span class="tag" :class="{ warn: item.warn }">{{ item.tag }}</span>
-            <button class="btn sm ghost" type="button" @click="router.push(item.to)">前往</button>
-          </li>
-        </ul>
-      </PanelCard>
-
-      <PanelCard v-else title="我的身份与菜单" more="由后端权限矩阵下发">
-        <ul class="list">
-          <li v-for="menu in auth.menus" :key="menu.code">
-            <span class="dot" />
-            <span class="grow">{{ menu.title }}</span>
-            <span class="tag gray">{{ menu.owner === 'A' ? '已实现' : `${menu.owner} 负责` }}</span>
-          </li>
-        </ul>
-        <div class="notice" style="margin-top: 12px">
-          角色不是单值：主角色 + 叠加身份。申请志愿者或认养人身份后，审核通过才会出现对应菜单。
-        </div>
-      </PanelCard>
-    </div>
-
-    <PanelCard
-      v-if="auth.isSystemAdmin"
-      title="后台动态"
-      more="最近 5 条操作日志"
-    >
-      <ul class="list">
-        <li v-for="item in logs" :key="item.id">
-          <span class="dot" :class="{ gray: item.result !== 'SUCCESS' }" />
-          <span class="grow">
-            {{ actionLabel(item.action) }} · {{ item.bizType }}/{{ item.bizId ?? '—' }}
-            <span v-if="item.result !== 'SUCCESS'" class="tag danger" style="margin-left: 6px">
-              失败 {{ item.failCode }}
+          <li v-for="row in notices" :key="row.noticeId" class="notice-row" @click="openNotice(row)">
+            <span class="dot" :class="{ orange: row.pinned }" />
+            <span class="grow">
+              <el-tag v-if="row.pinned" type="danger" size="small" effect="plain">置顶</el-tag>
+              <el-tag :type="noticeCategoryTag(row.category)" size="small" effect="plain">
+                {{ noticeCategoryLabel(row.category) }}
+              </el-tag>
+              <span class="notice-title">{{ row.title }}</span>
             </span>
-          </span>
-          <span class="time">{{ relativeTime(item.createdAt) }}</span>
-        </li>
-        <li v-if="!logs.length">
-          <span class="dot gray" />
-          <span class="grow muted">暂无日志</span>
-        </li>
-      </ul>
-      <div class="footnote" style="text-align: left; margin-top: 10px">
-        任一档案变更、资金操作都能在这里查到操作人、时间与前后值。
-      </div>
+            <span class="time">{{ dateTime(row.publishedAt) }}</span>
+          </li>
+        </ul>
+      </PageState>
     </PanelCard>
 
-    <PanelCard v-else title="近期状态分布" more="排除已离世">
-      <div class="grid3" style="margin: 0">
-        <div v-for="slice in (biology?.byStatus ?? []).filter((item) => item.count > 0)" :key="slice.status">
-          <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--muted)">
-            <span>{{ statusLabel(slice.status) }}</span>
-            <span>{{ slice.count }}</span>
-          </div>
-          <div class="progress">
-            <i :style="{ width: `${Math.round((slice.count / Math.max(1, biology?.total ?? 1)) * 100)}%` }" />
+    <!-- 系统管理员：待审申请 + 操作日志 -->
+    <div v-if="auth.isSystemAdmin" class="grid2 align-start">
+      <PanelCard title="待审身份申请">
+        <PageState :empty="pendingAppeals.length === 0">
+          <ul class="list">
+            <li v-for="item in pendingAppeals" :key="item.id">
+              <span class="dot" />
+              <span class="grow">
+                {{ roleLabel(item.roleCode) }}
+                <span class="muted" style="font-size: 12px">· {{ dateTime(item.appliedAt) }}</span>
+                <br />
+                <span class="muted" style="font-size: 12px">{{ item.reason ?? '—' }}</span>
+              </span>
+              <button class="btn sm ghost" type="button" @click="router.push('/admin')">去审核</button>
+            </li>
+          </ul>
+        </PageState>
+      </PanelCard>
+
+      <PanelCard title="最近操作日志">
+        <ul class="list">
+          <li v-for="item in logs" :key="item.id">
+            <span class="dot" :class="{ gray: item.result !== 'SUCCESS' }" />
+            <span class="grow">
+              {{ actionLabel(item.action) }} · {{ item.bizType }}/{{ item.bizId ?? '—' }}
+              <span v-if="item.result !== 'SUCCESS'" class="tag danger" style="margin-left: 6px">
+                失败 {{ item.failCode }}
+              </span>
+            </span>
+            <span class="time">{{ relativeTime(item.createdAt) }}</span>
+          </li>
+          <li v-if="!logs.length">
+            <span class="dot gray" />
+            <span class="grow muted">—</span>
+          </li>
+        </ul>
+      </PanelCard>
+    </div>
+
+    <!-- 动物管理员：档案趋势 + 业务待办 -->
+    <div v-else-if="auth.isAnimalAdmin" class="grid2 align-start">
+      <PanelCard title="近半年新增档案">
+        <BarChart v-if="monthPoints.length" :points="monthPoints" :alt-from="3" />
+        <PageState v-else :empty="true" />
+      </PanelCard>
+      <PanelCard title="待办">
+        <PageState :empty="todos.length === 0">
+          <ul class="list">
+            <li v-for="item in todos" :key="item.label">
+              <span class="dot" :class="{ gray: !item.urgent }" />
+              <span class="grow">{{ item.label }}</span>
+              <b class="count">{{ item.count }}</b>
+              <button class="btn sm ghost" type="button" @click="router.push(item.to)">处理</button>
+            </li>
+          </ul>
+        </PageState>
+      </PanelCard>
+    </div>
+
+    <!-- 普通角色：档案趋势 + 状态分布 -->
+    <div v-else class="grid2 align-start">
+      <PanelCard title="近半年新增档案">
+        <BarChart v-if="monthPoints.length" :points="monthPoints" :alt-from="3" />
+        <PageState v-else :empty="true" />
+      </PanelCard>
+      <PanelCard title="状态分布">
+        <div class="grid3" style="margin: 0">
+          <div v-for="slice in (biology?.byStatus ?? []).filter((item) => item.count > 0)" :key="slice.status">
+            <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--muted)">
+              <span>{{ statusLabel(slice.status) }}</span>
+              <span>{{ slice.count }}</span>
+            </div>
+            <div class="progress">
+              <i :style="{ width: `${Math.round((slice.count / Math.max(1, biology?.total ?? 1)) * 100)}%` }" />
+            </div>
           </div>
         </div>
-      </div>
-    </PanelCard>
+      </PanelCard>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.home-carousel {
-  margin-bottom: 16px;
-  padding: 12px 16px 0;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: linear-gradient(135deg, #f5faf8 0%, #ffffff 70%);
-}
-.carousel-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 4px;
-}
-.carousel-title {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--primary);
-}
-.carousel-slide {
-  width: 100%;
-  height: 100%;
-  border: 0;
-  background: transparent;
-  text-align: left;
+.notice-row {
   cursor: pointer;
-  padding: 8px 4px;
+  transition: background-color 0.16s ease;
+  border-radius: 8px;
 }
-.slide-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+
+.notice-row:hover {
+  background: var(--accent-soft);
 }
-.slide-title {
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--text);
-  line-height: 1.4;
+
+.notice-row .dot.orange {
+  background: #c97920;
 }
-.slide-sub {
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--muted);
+
+.notice-title {
+  margin-left: 6px;
+  font-size: 14px;
+  color: var(--ink);
 }
 </style>

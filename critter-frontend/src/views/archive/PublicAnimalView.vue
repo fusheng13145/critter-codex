@@ -5,8 +5,10 @@ import * as archiveApi from '@/api/archive'
 import { BizError } from '@/api/http'
 import AuthImage from '@/components/AuthImage.vue'
 import { categoryLabel, fileIdFromUrl, genderLabel, animalStatusLabel } from '@/utils/domain'
+import { colorLabel, ensureAnimalColors } from '@/utils/animalColors'
 import { dateOnly } from '@/utils/format'
 import type { AnimalDetail } from '@/api/types'
+import brandMark from '@/assets/brand-mark-white.png'
 
 /**
  * P02 扫码公开页：/p/:code。无需登录，只展示公开档案字段；
@@ -31,14 +33,16 @@ async function load(): Promise<void> {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  ensureAnimalColors().catch(() => undefined).then(() => load())
+})
 </script>
 
 <template>
   <div class="public-shell">
     <header class="public-head">
       <div class="public-brand">
-        <span class="public-mark">青</span>
+        <img class="public-mark" :src="brandMark" alt="青檐万灵册" />
         <div>
           <b>青檐万灵册</b>
           <small>校园生物档案与救助平台</small>
@@ -64,7 +68,7 @@ onMounted(load)
             <span>{{ animalStatusLabel(animal.status) }}</span>
             <span>{{ categoryLabel(animal.category) }}</span>
             <span>{{ genderLabel(animal.gender) }}</span>
-            <span>{{ animal.color }}</span>
+            <span>{{ colorLabel(animal.color) }}</span>
             <span v-if="animal.neutered">已绝育</span>
             <span v-if="animal.adopted">已认养</span>
           </div>
@@ -81,7 +85,6 @@ onMounted(load)
           </div>
         </div>
       </article>
-      <p class="public-foot">扫码查看 · 档案由校园志愿者与管理员共同维护</p>
     </main>
   </div>
 </template>
@@ -120,14 +123,15 @@ onMounted(load)
 }
 
 .public-mark {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
+  box-sizing: border-box;
+  padding: 5px;
   border-radius: 10px;
   background: #2d5a4e;
-  color: #fff;
-  display: grid;
-  place-items: center;
-  font-weight: 700;
+  object-fit: contain;
+  display: block;
+  flex: 0 0 auto;
 }
 
 .public-link {
@@ -250,14 +254,6 @@ onMounted(load)
 
 .public-merged span {
   margin-left: 6px;
-}
-
-.public-foot {
-  margin-top: 22px;
-  text-align: center;
-  color: #8a999b;
-  font-size: 11px;
-  letter-spacing: 0.08em;
 }
 
 @media (max-width: 760px) {

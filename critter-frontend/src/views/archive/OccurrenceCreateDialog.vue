@@ -50,6 +50,14 @@ watch(
   },
 )
 
+watch(
+  () => form.fileIds.length,
+  (count) => {
+    // 后端“至少上传 1 张照片”的提示在附件补传后应立即消失，避免用户重复点提交才成功。
+    if (count > 0 && errorText.value) errorText.value = ''
+  },
+)
+
 async function submit(): Promise<void> {
   errorText.value = ''
   if (!form.speciesId) return void (errorText.value = '请选择物种')
@@ -89,9 +97,6 @@ function localDateTime(value: Date): string {
     append-to-body
     @update:model-value="emit('update:modelValue', $event)"
   >
-    <div class="dialog-note">
-      出现数量按档位记录；如需精确计数请写入生境描述，不要在前端伪造精确只数。
-    </div>
 
     <div class="field">
       <label>物种 <b>*</b></label>
@@ -140,7 +145,7 @@ function localDateTime(value: Date): string {
 
     <div class="field">
       <label>现场照片</label>
-      <PhotoUploader v-model="form.fileIds" :max="6" biz-type="REPORT_PHOTO" hint="可选，最多 6 张" />
+      <PhotoUploader v-model="form.fileIds" :max="6" biz-type="REPORT_PHOTO" />
     </div>
 
     <div v-if="errorText" class="notice danger" style="margin-top: 12px">{{ errorText }}</div>

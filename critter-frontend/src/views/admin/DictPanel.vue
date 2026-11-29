@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import * as dictApi from '@/api/dict'
 import { BizError } from '@/api/http'
+import { categoryLabel } from '@/utils/domain'
+import { refreshAnimalColors } from '@/utils/animalColors'
 import type { DictView } from '@/api/types'
 
 /**
@@ -21,8 +23,12 @@ const createDialog = reactive({
   type: '',
   key: '',
   label: '',
+  category: '',
   sortNo: 99,
 })
+
+/** 毛色字典才需要按类别分组；其他类型类别留空表示通用。 */
+const isColorDict = computed(() => createDialog.type === 'ANIMAL_COLOR')
 
 const types = computed(() => Array.from(new Set(rows.value.map((item) => item.type))).sort())
 
@@ -54,6 +60,7 @@ async function load(): Promise<void> {
   errorText.value = ''
   try {
     rows.value = await dictApi.fetchDictsForAdmin()
+    void refreshAnimalColors()
   } catch (error) {
     errorText.value = error instanceof BizError ? error.message : '字典加载失败'
   } finally {
@@ -66,6 +73,7 @@ function openCreate(): void {
   createDialog.type = typeFilter.value || 'ANIMAL_COLOR'
   createDialog.key = ''
   createDialog.label = ''
+  createDialog.category = ''
   createDialog.sortNo = 99
 }
 
@@ -79,6 +87,7 @@ async function submitCreate(): Promise<void> {
       type: createDialog.type.trim().toUpperCase(),
       key: createDialog.key.trim().toUpperCase(),
       label: createDialog.label.trim(),
+      category: isColorDict && createDialog.category ? createDialog.category : null,
       sortNo: createDialog.sortNo,
     })
     ElMessage.success('已新增，下拉框立即生效')
@@ -90,6 +99,17 @@ async function submitCreate(): Promise<void> {
 }
 
 async function toggle(item: DictView): Promise<void> {
+  if (item.enabled) {
+    try {
+      await ElMessageBox.confirm(
+        `停用「${item.label}」后，该字典项不再出现在任何下拉中，已存数据不受影响。确认停用？`,
+        '停用字典项',
+        { confirmButtonText: '确认停用', cancelButtonText: '取消', type: 'warning' },
+      )
+    } catch {
+      return
+    }
+  }
   try {
     await dictApi.updateDict(item.id, { enabled: !item.enabled })
     ElMessage.success(item.enabled ? '已停用，下拉不再出现' : '已启用')
@@ -128,7 +148,7 @@ onMounted(load)
       <input v-model="keyword" class="input" style="min-width: 200px" placeholder="键 / 显示名" @input="resetPage" />
       <button class="btn" type="button" @click="openCreate">＋ 新增字典项</button>
       <span class="muted" style="font-size: 12px; margin-left: auto">
-        共 {{ filtered.length }} 项 · 停用后所有表单下拉立即不再出现
+        共 {{ filtered.length }} 项
       </span>
     </div>
 
@@ -138,13 +158,18 @@ onMounted(load)
       <el-table-column prop="type" label="类型" width="180" />
       <el-table-column prop="key" label="键" width="180" />
       <el-table-column prop="label" label="显示名" min-width="160" />
+      <el-table-column label="适用类别" width="110">
+        <template #default="{ row }">
+          <span>{{ row.category ? categoryLabel(row.category) : '通用' }}</span>
+        </template>
+      </el-table-column>
       <el-table-column prop="sortNo" label="排序" width="90" />
       <el-table-column label="状态" width="110">
         <template #default="{ row }">
           <span class="tag" :class="{ gray: !row.enabled }">{{ row.enabled ? '启用' : '已停用' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="170">
+      <el-table-column label="操作" width="170" fixed="right">
         <template #default="{ row }">
           <button class="btn sm ghost" type="button" @click="rename(row)">改名</button>
           <button class="btn sm ghost" type="button" style="margin-left: 6px" @click="toggle(row)">
@@ -175,6 +200,15 @@ onMounted(load)
       <div class="field">
         <label>显示名</label>
         <input v-model="createDialog.label" class="input" placeholder="例如 烟灰色" />
+      </div>
+      <div v-if="isColorDict" class="field">
+        <label>适用类别</label>
+        <select v-model="createDialog.category" class="select">
+          <option value="">通用（各类别共用）</option>
+          <option value="CAT">猫</option>
+          <option value="DOG">犬</option>
+          <option value="OTHER">其他</option>
+        </select>
       </div>
       <div class="field">
         <label>排序（越小越靠前）</label>

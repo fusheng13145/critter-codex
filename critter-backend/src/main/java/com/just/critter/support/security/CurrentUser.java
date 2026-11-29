@@ -25,6 +25,11 @@ public record CurrentUser(
         return hasRole("ANIMAL_ADMIN") || hasRole("SYSTEM_ADMIN");
     }
 
+    /** 仅动物管理员：业务数据产生与审核的责任人。 */
+    public boolean isAnimalAdmin() {
+        return hasRole("ANIMAL_ADMIN");
+    }
+
     public boolean isSystemAdmin() {
         return hasRole("SYS_ADMIN") || hasRole("SYSTEM_ADMIN");
     }

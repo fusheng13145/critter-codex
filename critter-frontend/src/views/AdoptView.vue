@@ -6,6 +6,8 @@ import * as adoptionsApi from '@/api/adoptions'
 import * as benefitApi from '@/api/adoptionBenefits'
 import { BizError } from '@/api/http'
 import PageHero from '@/components/PageHero.vue'
+import SectionTabs from '@/components/SectionTabs.vue'
+import { ADOPT_TABS } from '@/constants/navigation'
 import AdoptionPaymentDialog from '@/components/AdoptionPaymentDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { AdoptionPlan, AdoptionSummary } from '@/api/types'
@@ -22,7 +24,10 @@ import {
 
 const auth = useAuthStore()
 const router = useRouter()
-const isAdmin = computed(() => auth.isAdmin)
+/** 业务管理视角：认养审核/方案配置归动物管理员，系统管理员不参与业务。 */
+const isAdmin = computed(() => auth.isAnimalAdmin)
+/** 认养申请只对叠加身份 ADOPTER / VOLUNTEER 开放；普通注册学生先到个人中心申请身份。 */
+const canApply = computed(() => !isAdmin.value && (auth.hasRole('ADOPTER') || auth.hasRole('VOLUNTEER')))
 const activeTab = ref(isAdmin.value ? 'audit' : 'mine')
 
 const plans = ref<AdoptionPlan[]>([])
@@ -100,22 +105,6 @@ async function loadAdmin(): Promise<void> {
   }
 }
 
-async function loadMine(): Promise<void> {  loadingMine.value = true
-  try {
-    const data = await adoptionsApi.fetchMyAdoptions({
-      status: mineStatus.value || undefined,
-      page: minePage.page,
-      size: minePage.size,
-    })
-    mineRows.value = data.list
-    minePage.total = data.page.total
-  } catch (error) {
-    ElMessage.error(error instanceof BizError ? error.message : '我的认养加载失败')
-  } finally {
-    loadingMine.value = false
-  }
-}
-
 async function loadVisits(): Promise<void> {
   if (!isAdmin.value) return
   loadingVisits.value = true
@@ -156,7 +145,28 @@ async function reviewVisit(row: VisitAdminView, decision: 'APPROVE' | 'REJECT'):
   }
 }
 
+async function loadMine(): Promise<void> {
+  loadingMine.value = true
+  try {
+    const data = await adoptionsApi.fetchMyAdoptions({
+      status: mineStatus.value || undefined,
+      page: minePage.page,
+      size: minePage.size,
+    })
+    mineRows.value = data.list
+    minePage.total = data.page.total
+  } catch (error) {
+    ElMessage.error(error instanceof BizError ? error.message : '我的认养加载失败')
+  } finally {
+    loadingMine.value = false
+  }
+}
+
 function openApply(): void {
+  if (!canApply.value) {
+    ElMessage.warning('请先在个人中心申请认养人身份')
+    return
+  }
   applyForm.animalCode = ''
   applyForm.contact = ''
   applyForm.remark = ''
@@ -275,21 +285,29 @@ onMounted(async () => {
 
 <template>
   <div>
-    <PageHero title="认养专区" desc="申请 → 审核 → 缴费入账 → 生效。审核通过只转待缴费，动物标记只在入账事务中变更。">
+    <PageHero title="认养专区">
       <template #actions>
-        <button v-if="isAdmin" class="btn ghost" type="button" @click="router.push({ name: 'plan-manage' })">方案管理</button>
-        <button v-if="isAdmin" class="btn ghost" type="button" @click="router.push({ name: 'handovers' })">领养回访</button>
-        <button class="btn" type="button" @click="openApply">提交认养申请</button>
+        <button v-if="canApply" class="btn" type="button" @click="openApply">提交认养申请</button>
+        <button
+          v-else-if="auth.isLoggedIn && !isAdmin"
+          class="btn ghost"
+          type="button"
+          @click="router.push('/me')"
+        >
+          申请认养人身份
+        </button>
       </template>
     </PageHero>
+
+    <SectionTabs :items="ADOPT_TABS" />
 
     <div class="card">
       <el-tabs v-model="activeTab">
         <el-tab-pane v-if="isAdmin" label="认养审核" name="audit">
           <div class="toolbar">
-            <el-select v-model="adminStatus" style="width: 150px" @change="adminPage.page = 1; loadAdmin()">
-              <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
-            </el-select>
+            <select v-model="adminStatus" class="select" @change="adminPage.page = 1; loadAdmin()">
+              <option v-for="item in statusOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
+            </select>
             <span class="muted">共 {{ adminPage.total }} 单</span>
             <el-button :loading="loadingAdmin" @click="loadAdmin">刷新</el-button>
           </div>
@@ -378,9 +396,9 @@ onMounted(async () => {
 
         <el-tab-pane label="我的认养" name="mine">
           <div class="toolbar">
-            <el-select v-model="mineStatus" style="width: 150px" @change="minePage.page = 1; loadMine()">
-              <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
-            </el-select>
+            <select v-model="mineStatus" class="select" @change="minePage.page = 1; loadMine()">
+              <option v-for="item in statusOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
+            </select>
             <span class="muted">共 {{ minePage.total }} 单</span>
             <el-button :loading="loadingMine" @click="loadMine">刷新</el-button>
           </div>
@@ -435,7 +453,7 @@ onMounted(async () => {
           <el-input v-model="applyForm.animalCode" placeholder="例如 CAT-2026-031" />
         </el-form-item>
         <el-form-item label="认养方案" required>
-          <el-select v-model="applyForm.planId" :loading="loadingPlans" style="width: 100%">
+          <el-select v-model="applyForm.planId" :loading="loadingPlans" placeholder="请选择认养方案" style="width: 100%">
             <el-option
               v-for="plan in plans"
               :key="plan.planId"
@@ -490,9 +508,6 @@ onMounted(async () => {
           />
         </el-form-item>
       </el-form>
-      <el-alert type="info" :closable="false" show-icon>
-        通过只转“待缴费”，不会立即生效；必须再完成缴费入账。
-      </el-alert>
       <template #footer>
         <el-button @click="auditVisible = false">取消</el-button>
         <el-button type="primary" :loading="auditing" @click="submitAudit">提交审核</el-button>

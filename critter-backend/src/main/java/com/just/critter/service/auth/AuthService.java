@@ -38,13 +38,14 @@ import java.util.regex.Pattern;
  * 认证用例编排：注册/验证码激活/登录/刷新/注销。
  *
  * <p>硬规则落点（成员任务 §1.3）：
- * 学号 10 位数字 + 校内邮箱域名双校验；连续 5 次密码错锁定 10 分钟（账号 + IP 双计数）；
+ * 学号位数不限（1—20 位字符）+ 邮箱格式校验（不限校内域名）；连续 5 次密码错锁定 10 分钟（账号 + IP 双计数）；
  * BCrypt 不加明文；登录发双令牌；改密后旧令牌由 min-iat 时间戳整体失效。
  */
 @Service
 public class AuthService {
 
-    private static final Pattern STUDENT_NO = Pattern.compile("^\\d{10}$");
+    /** 学号不固定位数：1—20 位，允许数字、字母、下划线与连字符；是否在册由花名册比对判定。 */
+    private static final Pattern STUDENT_NO = Pattern.compile("^[\\w-]{1,20}$");
     private static final Pattern EMAIL = Pattern.compile("^[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+$");
     private static final Pattern HAS_LETTER = Pattern.compile(".*[A-Za-z].*");
     private static final Pattern HAS_DIGIT = Pattern.compile(".*\\d.*");
@@ -74,12 +75,13 @@ public class AuthService {
     private final AuditLogService auditLog;
     private final CritterProperties properties;
     private final RolePermissionService rolePermissionService;
+    private final VerificationMailService verificationMail;
     private final SecureRandom random = new SecureRandom();
 
     public AuthService(SysUserMapper userMapper, SysUserRoleMapper userRoleMapper, RosterMapper rosterMapper,
                        PasswordHasher passwordHasher, AesCipher aesCipher, JwtService jwtService,
                        KeyValueStore store, AuditLogService auditLog, CritterProperties properties,
-                       RolePermissionService rolePermissionService) {
+                       RolePermissionService rolePermissionService, VerificationMailService verificationMail) {
         this.userMapper = userMapper;
         this.userRoleMapper = userRoleMapper;
         this.rosterMapper = rosterMapper;
@@ -90,6 +92,7 @@ public class AuthService {
         this.auditLog = auditLog;
         this.properties = properties;
         this.rolePermissionService = rolePermissionService;
+        this.verificationMail = verificationMail;
     }
 
     // ---------------- 注册 ----------------
@@ -99,21 +102,27 @@ public class AuthService {
         String userNo = request.account() == null ? "" : request.account().trim();
         String email = request.email() == null ? "" : request.email().trim().toLowerCase(Locale.ROOT);
         String nickname = request.nickname() == null ? "" : request.nickname().trim();
+        String school = request.school() == null ? "" : request.school().trim();
+        String dept = request.dept() == null ? "" : request.dept().trim();
 
         List<FieldErrorItem> errors = new ArrayList<>();
         if (!STUDENT_NO.matcher(userNo).matches()) {
-            errors.add(new FieldErrorItem("account", "学号必须为 10 位数字"));
+            errors.add(new FieldErrorItem("account", "学号格式不正确（1—20 位数字、字母或连字符）"));
         }
         if (!EMAIL.matcher(email).matches()) {
             errors.add(new FieldErrorItem("email", "邮箱格式不正确"));
-        } else if (!domainAllowed(email)) {
-            errors.add(new FieldErrorItem("email", "请使用校内邮箱（" + String.join("、", properties.getRegister().domains()) + "）"));
         }
         if (!strongEnough(request.password())) {
             errors.add(new FieldErrorItem("password", "密码至少 8 位，且同时包含字母与数字"));
         }
         if (nickname.length() < 2 || nickname.length() > 16) {
             errors.add(new FieldErrorItem("nickname", "昵称长度需在 2—16 字之间"));
+        }
+        if (school.isBlank()) {
+            errors.add(new FieldErrorItem("school", "请输入学校"));
+        }
+        if (dept.isBlank()) {
+            errors.add(new FieldErrorItem("dept", "请输入学院"));
         }
         if (!errors.isEmpty()) {
             throw new BusinessException(ErrorCode.PARAM_INVALID.getCode(), "参数校验失败", errors);
@@ -141,7 +150,8 @@ public class AuthService {
         user.setEmail(email);
         user.setPasswordHash(passwordHasher.hash(request.password()));
         user.setNickname(nickname);
-        user.setDept(request.dept() == null || request.dept().isBlank() ? roster.getDept() : request.dept().trim());
+        user.setSchool(school);
+        user.setDept(dept.isBlank() ? roster.getDept() : dept);
         user.setPhone(aesCipher.encrypt(request.phone()));
         user.setPrimaryRole(ROLE_STUDENT);
         user.setStatus(STATUS_PENDING);
@@ -150,10 +160,12 @@ public class AuthService {
         userMapper.insert(user);
 
         String code = String.format("%06d", random.nextInt(1_000_000));
+        verificationMail.sendRegisterCode(email, code);
         store.set(CODE_PREFIX + email, code, Duration.ofSeconds(properties.getRegister().getCodeTtlSeconds()));
 
         auditLog.successAs(user.getId(), ROLE_STUDENT, "REGISTER", "sys_user", userNo, null,
-                java.util.Map.of("email", email, "dept", user.getDept() == null ? "" : user.getDept()));
+                java.util.Map.of("email", email, "school", school,
+                        "dept", user.getDept() == null ? "" : user.getDept()));
 
         boolean expose = properties.getRegister().isExposeVerificationCode();
         return new AuthDtos.RegisterResponse(userNo, user.getStatus(), email,
@@ -322,6 +334,7 @@ public class AuthService {
 
         String code = String.format("%06d", random.nextInt(1_000_000));
         long ttl = properties.getRegister().getCodeTtlSeconds();
+        verificationMail.sendResetCode(user.getEmail(), code);
         store.set(RESET_CODE_PREFIX + user.getUserNo(), code, Duration.ofSeconds(ttl));
 
         auditLog.successAs(user.getId(), user.getPrimaryRole(), "PASSWORD_CODE", "sys_user", user.getUserNo(),
@@ -470,23 +483,12 @@ public class AuthService {
         }
     }
 
-    private boolean domainAllowed(String email) {
-        String domain = email.substring(email.lastIndexOf('@') + 1);
-        for (String allowed : properties.getRegister().domains()) {
-            String normalized = allowed.toLowerCase(Locale.ROOT);
-            if (domain.equals(normalized) || domain.endsWith("." + normalized)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private static boolean strongEnough(String password) {
         return password != null && password.length() >= 8 && password.length() <= 32
                 && HAS_LETTER.matcher(password).matches() && HAS_DIGIT.matcher(password).matches();
     }
 
-    /** 邮箱脱敏：只保留首字符与域名，用于"验证码已发送至 a***@stu.just.edu.cn"。 */
+    /** 邮箱脱敏：只保留首字符与域名，用于"验证码已发送至 a***@example.com"。 */
     private static String maskEmail(String email) {
         if (email == null || email.isBlank()) {
             return "";

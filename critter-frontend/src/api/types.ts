@@ -51,7 +51,8 @@ export interface RegisterPayload {
   email: string
   password: string
   nickname: string
-  dept?: string
+  school: string
+  dept: string
   phone?: string
 }
 
@@ -69,6 +70,7 @@ export interface Profile {
   userNo: string
   email: string
   nickname: string
+  school: string | null
   dept: string | null
   phone: string | null
   phoneMasked: string | null
@@ -88,7 +90,6 @@ export interface ApplicationItem {
   reason: string | null
   appliedAt: string
   grantedBy: number | null
-  /** 临时授权到期时间；null 表示永久。EXPIRED 状态即到期已被回收 */
   expireAt: string | null
 }
 
@@ -114,10 +115,34 @@ export interface UserListItem {
   createdAt: string
 }
 
+export interface RosterItem {
+  id: number
+  userNo: string
+  name: string
+  dept: string | null
+  grade: string | null
+  importedBatch: string | null
+  createdAt: string
+}
+
+export interface RosterImportError {
+  rowNo: number
+  userNo: string
+  reason: string
+}
+
+export interface RosterImportResult {
+  created: number
+  skipped: number
+  invalid: number
+  errors: RosterImportError[]
+}
+
 export interface DictItem {
   id: number
   key: string
   label: string
+  category: string | null
   sortNo: number
   enabled: boolean
 }
@@ -132,6 +157,7 @@ export interface DictView {
   type: string
   key: string
   label: string
+  category: string | null
   sortNo: number
   enabled: boolean
 }
@@ -144,6 +170,20 @@ export interface UploadResult {
   size: number
   mime: string
   auditStatus: string
+}
+
+/** 附件元信息（GET /files/{id} 与审核队列共用） */
+export interface FileMeta {
+  fileId: string
+  bizType: string
+  bizId: string | null
+  name: string
+  mime: string
+  size: number
+  auditStatus: 'PENDING' | 'PASSED' | 'REJECTED'
+  url: string
+  contentUrl: string
+  createdAt: string
 }
 
 export interface LogItem {
@@ -281,6 +321,20 @@ export interface AppealResponse {
   createdAt: string
 }
 
+/** 后台申诉队列视图（系统管理员处置用，GET /users/appeals） */
+export interface AppealView {
+  id: number
+  userNo: string
+  reason: string
+  contact: string | null
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED'
+  statusLabel: string
+  ip: string | null
+  createdAt: string
+  handledAt: string | null
+  handleNote: string | null
+}
+
 /** 角色权限在线配置的差异预览（PUT /roles/{id}/permissions） */
 export interface PermissionDiff {
   roleCode: string
@@ -356,10 +410,18 @@ export interface AdoptionPaymentRecord {
   verifiedAt: string | null
 }
 
+export interface AdoptionTimelineEvent {
+  type: 'RELATION_CREATED' | 'CERTIFIED' | 'PAYMENT' | 'VISIT'
+  label: string
+  occurredAt: string | null
+  summary: string | null
+}
+
 export interface AdoptionDetail extends AdoptionSummary {
   auditReason: string | null
   payDeadline: string | null
   payments: AdoptionPaymentRecord[]
+  timeline: AdoptionTimelineEvent[]
 }
 
 export interface AdoptionCertificate {
@@ -401,6 +463,11 @@ export type MessageType =
   | 'ORDER_PROGRESS'
   | 'APPROVAL_RESULT'
   | 'HEALTH_REMINDER'
+  | 'FOLLOW_UPDATE'
+  | 'ANIMAL_DECEASED'
+  | 'ANIMAL_DEATH'
+  | 'CARE_REMINDER'
+  | 'VOLUNTEER_SUSPEND'
 
 export interface MessageItem {
   id: number
@@ -420,6 +487,9 @@ export interface MessageUnreadCount {
   approvalResult: number
   healthReminder: number
 }
+
+/** 分类卡片用的总条数，字段与未读计数一致，但语义是“全部”而非“未读”。 */
+export type MessageCategoryCount = MessageUnreadCount
 
 export interface MessageReadFailure {
   id: string
@@ -475,6 +545,7 @@ export interface AnimalSummary {
   status: AnimalStatusCode
   neutered: boolean
   adopted: boolean
+  features: string
   coverUrl: string | null
   updatedAt: string
 }
@@ -538,12 +609,13 @@ export interface AnimalStatusLogView {
 
 export interface HealthRecordView {
   id: number
-  type: 'VACCINE' | 'DEWORM' | 'WEIGHT' | 'HISTORY'
+  type: 'VACCINE' | 'DEWORM' | 'MEDICATION' | 'WEIGHT' | 'HISTORY'
   typeLabel: string
   recordedAt: string
   result: string
   nextDate: string | null
   reminderDue: boolean
+  overdue: boolean
   daysUntilNext: number | null
   operatorId: number | null
   createdAt: string
@@ -764,6 +836,7 @@ export interface DonationSummary {
   donationNo: string
   projectNo: string
   projectName: string
+  projectStatus: string
   userId: number
   donorDisplay: string
   amount: number
@@ -889,7 +962,7 @@ export interface ProjectSettlementView {
   totalSpent: number
   balance: number
   balanceTo: string
-  attachments: string[]
+  attachments: { fileId: string; name: string }[]
   appendNotes: { note: string; createdAt: string; operatorId: number | null }[]
   publishedAt: string
 }
@@ -1031,6 +1104,10 @@ export interface TnrNodeView {
   occurredAt: string
   note: string | null
   fileIds: string[]
+  procedure: string | null
+  hospital: string | null
+  earTag: string | null
+  observationUntil: string | null
 }
 
 /** TNR 看板任务（GET /tnr）：任务头字段 + 全节点时间线。 */
@@ -1065,6 +1142,10 @@ export interface TnrNodePayload {
   occurredAt: string
   note?: string
   fileIds?: string[]
+  procedure?: string | null
+  hospital?: string | null
+  earTag?: string | null
+  observationUntil?: string | null
 }
 
 export interface VisitCreatePayload {
@@ -1189,9 +1270,17 @@ export interface FollowRemoval {
   removed: boolean
 }
 
-export type TaskType = 'FEED' | 'CLEAN' | 'RESCUE' | 'PUBLICITY' | 'TNR' | 'OTHER'
+export interface FollowSummaryView {
+  followId: number
+  bizType: InteractionBizType
+  bizId: string
+  targetName: string
+  createdAt: string
+}
+
+export type TaskType = 'FEED' | 'CLEAN' | 'RESCUE' | 'PUBLICITY' | 'TNR' | 'TRANSPORT' | 'OTHER'
 export type TaskStatus = 'OPEN' | 'FULL' | 'CLOSED' | 'FINISHED'
-export type VolunteerStatus = 'PENDING' | 'ACTIVE' | 'REJECTED'
+export type VolunteerStatus = 'PENDING' | 'ACTIVE' | 'REJECTED' | 'SUSPENDED'
 
 export interface TaskView {
   taskId: number
@@ -1249,4 +1338,127 @@ export interface VolunteerTaskView {
   totalHours: number
   total: number
   tasks: TaskSignupView[]
+}
+
+/* ==========================================================================
+ * C 域三期：认养探视预约、离校领养申请与回访、志愿者排班与考勤
+ * ========================================================================== */
+
+/** 探视预约状态（FR-C-06）。 */
+export type VisitStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'COMPLETED'
+
+/** 认养探视预约视图（GET /adoptions/{no}/visits）。 */
+export interface AdoptionVisitView {
+  id: number
+  adoptionNo: string
+  animalCode: string
+  plannedAt: string
+  note: string | null
+  status: VisitStatus
+  statusLabel: string
+  reviewerName: string | null
+  reviewNote: string | null
+  createdAt: string
+}
+
+/** 探视预约提交（POST /adoptions/{no}/visits）。 */
+export interface AdoptionVisitPayload {
+  plannedAt: string
+  note?: string
+}
+
+/** 探视审批（PUT /adoptions/{no}/visits/{visitId}/decision）。 */
+export interface AdoptionVisitDecisionPayload {
+  approve: boolean
+  reviewNote?: string
+}
+
+/** 离校领养申请状态（FR-C-07）。 */
+export type AdoptionRequestStatus = 'PENDING_AUDIT' | 'APPROVED' | 'REJECTED' | 'ADOPTED'
+
+/** 领养后回访记录（1~3 轮）。 */
+export interface AdoptionRevisitView {
+  id: number
+  requestId: number
+  round: number
+  visitedAt: string
+  resultNote: string
+  reporterId: number
+  reporterName: string | null
+  createdAt: string
+}
+
+/** 离校领养申请视图（GET /adoption-requests/...）。 */
+export interface AdoptionRequestView {
+  id: number
+  requestNo: string
+  animalCode: string
+  animalName: string | null
+  applicantId: number
+  applicantName: string | null
+  guardianConsent: boolean
+  housingNote: string
+  contact: string
+  status: AdoptionRequestStatus
+  statusLabel: string
+  auditReason: string | null
+  decidedAt: string | null
+  adoptedAt: string | null
+  createdAt: string
+  revisits: AdoptionRevisitView[]
+}
+
+/** 提交领养申请（POST /adoption-requests）。 */
+export interface AdoptionRequestSubmitPayload {
+  animalCode: string
+  guardianConsent: boolean
+  housingNote: string
+  contact: string
+}
+
+/** 领养申请审核（PUT /adoption-requests/{no}/audit）。 */
+export interface AdoptionRequestAuditPayload {
+  approve: boolean
+  reason?: string
+}
+
+/** 登记领养回访（POST /adoption-requests/{no}/revisit）。 */
+export interface AdoptionRevisitPayload {
+  visitedAt: string
+  note: string
+}
+
+/** 志愿者周排班行（GET/PUT /volunteer/schedule）。 */
+export interface VolunteerScheduleView {
+  weekStart: string
+  slot: string
+  note: string | null
+}
+
+/** 保存周排班（PUT /volunteer/schedule）。 */
+export interface VolunteerSchedulePayload {
+  weekStart: string
+  slots: string[]
+  note?: string
+}
+
+/** 被暂停接单志愿者的管理员视图（GET /volunteer/suspended）。 */
+export interface SuspendedVolunteerView {
+  userId: number
+  userNo: string
+  nickname: string
+  totalHours: number
+  updatedAt: string
+}
+
+export interface SignupDetailView {
+  signupId: number | null
+  userId: number
+  userNo: string | null
+  nickname: string | null
+  signedAt: string | null
+  checkinAt: string | null
+  hours: number
+  absent: boolean
+  checkedIn: boolean
 }

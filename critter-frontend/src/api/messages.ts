@@ -1,5 +1,6 @@
 import { get, put } from './http'
 import type {
+  MessageCategoryCount,
   MessageItem,
   MessageReadResult,
   MessageUnreadCount,
@@ -19,6 +20,10 @@ export function fetchMessages(params: {
 
 export function fetchUnreadCounts(): Promise<MessageUnreadCount> {
   return get<MessageUnreadCount>('/messages/unread')
+}
+
+export function fetchTotalCounts(): Promise<MessageCategoryCount> {
+  return get<MessageCategoryCount>('/messages/totals')
 }
 
 export function markMessagesRead(ids: number[]): Promise<MessageReadResult> {

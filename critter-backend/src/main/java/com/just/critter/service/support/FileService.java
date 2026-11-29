@@ -57,7 +57,8 @@ public class FileService {
             "webp", "image/webp", "pdf", "application/pdf");
     private static final Set<String> ALLOWED_BIZ_TYPES = Set.of(
             "AVATAR", "ANIMAL_PUBLIC", "PROJECT_COVER", "PROJECT_SETTLEMENT", "EXPENSE_VOUCHER",
-            "ADOPTION_VOUCHER", "REPORT_PHOTO", "VISIT_PHOTO", "GENERAL");
+            "ADOPTION_VOUCHER", "REPORT_PHOTO", "VISIT_PHOTO", "PATROL", "SIGHTING", "TASK_CHECKIN",
+            "GENERAL");
     /** 这几类要审核通过才能在公开页出现 */
     private static final Set<String> AUDIT_REQUIRED = Set.of("ANIMAL_PUBLIC", "PROJECT_COVER");
 
@@ -205,6 +206,15 @@ public class FileService {
                 .toList();
         return new FileDtos.FilePage(items, new FileDtos.PageMeta(safe.getPage(), safe.getSize(),
                 rows.getTotal(), rows.getPages()));
+    }
+
+    /** 素材审核队列：可按审核状态与业务类型过滤，最新在前。 */
+    public List<FileDtos.FileMeta> listQueue(String auditStatus, String bizType) {
+        List<SysFile> rows = fileMapper.selectList(Wrappers.<SysFile>lambdaQuery()
+                .eq(auditStatus != null && !auditStatus.isBlank(), SysFile::getAuditStatus, auditStatus)
+                .eq(bizType != null && !bizType.isBlank(), SysFile::getBizType, bizType)
+                .orderByDesc(SysFile::getId));
+        return rows.stream().map(row -> meta(row.getFileId())).toList();
     }
 
     /** 枚举入参归一：空按"不过滤"处理，非法值 30303，而不是静默查全表。 */

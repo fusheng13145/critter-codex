@@ -87,7 +87,7 @@ public class UserService {
             }
         }
         return new UserDtos.ProfileResponse(user.getId(), user.getUserNo(), user.getEmail(), user.getNickname(),
-                user.getDept(), plainPhone, AesCipher.mask(plainPhone), user.getPrimaryRole(),
+                user.getSchool(), user.getDept(), plainPhone, AesCipher.mask(plainPhone), user.getPrimaryRole(),
                 MenuMatrix.roleLabel(user.getPrimaryRole()), new ArrayList<>(roles), menus,
                 user.getStatus(), user.getCreatedAt());
     }
@@ -98,6 +98,7 @@ public class UserService {
         SysUser patch = new SysUser();
         patch.setId(userId);
         patch.setNickname(request.nickname().trim());
+        patch.setSchool(request.school() == null ? null : request.school().trim());
         patch.setDept(request.dept() == null ? null : request.dept().trim());
         String phone = request.phone();
         boolean clearPhone = phone != null && phone.isBlank();
@@ -105,6 +106,7 @@ public class UserService {
             userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
                     .eq(SysUser::getId, userId)
                     .set(SysUser::getNickname, patch.getNickname())
+                    .set(SysUser::getSchool, patch.getSchool())
                     .set(SysUser::getDept, patch.getDept())
                     .set(SysUser::getPhone, null));
         } else {
@@ -113,8 +115,10 @@ public class UserService {
         }
         auditLog.success("PROFILE_UPDATE", "sys_user", before.getUserNo(),
                 Map.of("nickname", before.getNickname() == null ? "" : before.getNickname(),
+                        "school", before.getSchool() == null ? "" : before.getSchool(),
                         "dept", before.getDept() == null ? "" : before.getDept()),
                 Map.of("nickname", patch.getNickname(),
+                        "school", patch.getSchool() == null ? "" : patch.getSchool(),
                         "dept", patch.getDept() == null ? "" : patch.getDept()));
         return profile(userId);
     }

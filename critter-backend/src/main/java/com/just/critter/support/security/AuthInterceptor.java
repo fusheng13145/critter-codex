@@ -5,6 +5,7 @@ import com.just.critter.support.exception.BusinessException;
 import com.just.critter.support.exception.ErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
@@ -26,10 +27,16 @@ public class AuthInterceptor implements HandlerInterceptor {
 
     private final JwtService jwtService;
     private final KeyValueStore store;
+    private final IdentityResolver identityResolver;
+    private final boolean liveRoles;
 
-    public AuthInterceptor(JwtService jwtService, KeyValueStore store) {
+    public AuthInterceptor(JwtService jwtService, KeyValueStore store,
+                           IdentityResolver identityResolver,
+                           @Value("${critter.security.live-roles:true}") boolean liveRoles) {
         this.jwtService = jwtService;
         this.store = store;
+        this.identityResolver = identityResolver;
+        this.liveRoles = liveRoles;
     }
 
     @Override
@@ -62,9 +69,7 @@ public class AuthInterceptor implements HandlerInterceptor {
             throw new BusinessException(ErrorCode.TOKEN_INVALID);
         }
 
-        AuthContext.set(new CurrentUser(
-                payload.userId(), payload.userNo(), null, payload.primaryRole(),
-                payload.roles(), payload.dept(), payload.jwtId(), payload.expiresAt()));
+        AuthContext.set(toCurrentUser(payload));
 
         checkRoles(handler);
         return true;
@@ -94,13 +99,29 @@ public class AuthInterceptor implements HandlerInterceptor {
             if (minIssuedAt != null && payload.issuedAt().getEpochSecond() <= Long.parseLong(minIssuedAt)) {
                 return null;
             }
-            CurrentUser user = new CurrentUser(payload.userId(), payload.userNo(), null, payload.primaryRole(),
-                    payload.roles(), payload.dept(), payload.jwtId(), payload.expiresAt());
+            CurrentUser user = toCurrentUser(payload);
             AuthContext.set(user);
             return user;
         } catch (BusinessException ex) {
             return null;
         }
+    }
+
+    /**
+     * 令牌只证明“是谁”；角色以库里当前授权为准。用户不存在时保留令牌角色，
+     * 让只加载测试切片的单测仍能构造上下文；真实账号都会走数据库分支。
+     */
+    private CurrentUser toCurrentUser(JwtService.Payload payload) {
+        if (!liveRoles) {
+            return new CurrentUser(payload.userId(), payload.userNo(), null, payload.primaryRole(),
+                    payload.roles(), payload.dept(), payload.jwtId(), payload.expiresAt());
+        }
+        IdentityResolver.ResolvedIdentity identity =
+                identityResolver.resolve(payload.userId()).orElse(null);
+        String primaryRole = identity == null ? payload.primaryRole() : identity.primaryRole();
+        var roles = identity == null ? payload.roles() : identity.roles();
+        return new CurrentUser(payload.userId(), payload.userNo(), null, primaryRole,
+                roles, payload.dept(), payload.jwtId(), payload.expiresAt());
     }
 
     /**
@@ -132,6 +153,14 @@ public class AuthInterceptor implements HandlerInterceptor {
     private boolean isPublicEndpoint(Object handler) {
         return handler instanceof HandlerMethod method
                 && AnnotatedElementUtils.hasAnnotation(method.getMethod(), PublicEndpoint.class);
+    }
+
+    /**
+     * 按 {@link RequireRoles} 校验当前身份。无注解的公开只读接口直接放行；
+     * 有注解的接口要求已登录且角色匹配。供强制鉴权与可选鉴权两条链路复用。
+     */
+    public void enforceRoles(Object handler) {
+        checkRoles(handler);
     }
 
     private void checkRoles(Object handler) {

@@ -19,6 +19,7 @@ public record AnimalSummary(
         AnimalStatus status,
         boolean neutered,
         boolean adopted,
+        String features,
         String coverUrl,
         OffsetDateTime updatedAt) {
 }

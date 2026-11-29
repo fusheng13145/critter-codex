@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import * as fundApi from '@/api/fund'
 import { BizError } from '@/api/http'
 import PanelCard from '@/components/PanelCard.vue'
@@ -22,7 +22,8 @@ import type { DonationSummary, PageData } from '@/api/types'
  * 批量核对只能按登记金额入账，逐笔独立事务，允许部分成功。
  */
 const props = defineProps<{
-  projectNo: string
+  /** 缺省表示全站待核对队列；传入项目编号则只核对该项目。 */
+  projectNo?: string
 }>()
 
 const emit = defineEmits<{
@@ -64,7 +65,7 @@ async function load(): Promise<void> {
   selected.value = []
   try {
     pageData.value = await fundApi.fetchDonations({
-      projectNo: props.projectNo,
+      projectNo: props.projectNo || undefined,
       status: query.status || undefined,
       page: query.page,
       size: query.size,
@@ -95,6 +96,11 @@ function isPending(row: DonationSummary): boolean {
   return row.status === 'PENDING_VERIFY'
 }
 
+/** 只有募捐中/待结项的项目才能入账；已结束项目的待核对单只能标记异常。 */
+function canConfirm(row: DonationSummary): boolean {
+  return isPending(row) && (row.projectStatus === 'FUNDING' || row.projectStatus === 'PENDING_SETTLE')
+}
+
 function toggle(id: string): void {
   selected.value = selected.value.includes(id)
     ? selected.value.filter((item) => item !== id)
@@ -102,8 +108,8 @@ function toggle(id: string): void {
 }
 
 function toggleAll(): void {
-  const pendingIds = pageData.value.list.filter(isPending).map((row) => row.donationNo)
-  selected.value = selected.value.length === pendingIds.length ? [] : pendingIds
+  const confirmableIds = pageData.value.list.filter(canConfirm).map((row) => row.donationNo)
+  selected.value = selected.value.length === confirmableIds.length ? [] : confirmableIds
 }
 
 function openConfirm(row: DonationSummary): void {
@@ -144,6 +150,15 @@ async function submitConfirm(): Promise<void> {
 
 async function batchConfirm(): Promise<void> {
   if (!selected.value.length || batchBusy.value) return
+  try {
+    await ElMessageBox.confirm(
+      `将按登记金额为选中的 ${selected.value.length} 笔捐赠入账，入账后会立即计入项目进度，且不能在本页撤回。确认继续吗？`,
+      '批量核对入账',
+      { confirmButtonText: '确认入账', cancelButtonText: '再核对一下', type: 'warning' },
+    )
+  } catch {
+    return
+  }
   batchBusy.value = true
   batchReport.value = []
   try {
@@ -237,7 +252,7 @@ onMounted(load)
 </script>
 
 <template>
-  <PanelCard title="捐赠核对（管理员）" :more="`待核对优先 · 共 ${pageData.page.total} 笔`">
+  <PanelCard :title="projectNo ? '捐赠核对（管理员）' : '待核对捐赠'">
     <div class="toolbar">
       <select :value="query.status" class="select" @change="onStatusChange">
         <option value="">全部状态</option>
@@ -254,7 +269,6 @@ onMounted(load)
       >
         {{ batchBusy ? '核对中…' : `批量按登记金额入账（${selected.length}）` }}
       </button>
-      <span class="muted batch-hint">批量只按登记金额入账；金额不符请逐笔核对。</span>
     </div>
 
     <div v-if="batchReport.length" class="notice batch-report">
@@ -265,7 +279,6 @@ onMounted(load)
       :loading="loading"
       :error="errorText"
       :empty="!pageData.list.length"
-      empty-text="当前筛选下没有捐赠流水"
     >
       <div class="table-wrap">
         <table class="native">
@@ -274,12 +287,13 @@ onMounted(load)
               <th style="width: 42px">
                 <input
                   type="checkbox"
-                  :checked="selected.length === pageData.list.filter(isPending).length && selected.length > 0"
-                  :disabled="!pageData.list.some(isPending)"
+                  :checked="selected.length === pageData.list.filter(canConfirm).length && selected.length > 0"
+                  :disabled="!pageData.list.some(canConfirm)"
                   @change="toggleAll"
                 />
               </th>
               <th>捐赠单号</th>
+              <th v-if="!projectNo">项目</th>
               <th>捐赠人</th>
               <th>金额</th>
               <th>留言</th>
@@ -295,11 +309,15 @@ onMounted(load)
                 <input
                   type="checkbox"
                   :checked="selected.includes(row.donationNo)"
-                  :disabled="!isPending(row)"
+                  :disabled="!canConfirm(row)"
                   @change="toggle(row.donationNo)"
                 />
               </td>
               <td class="mono">{{ row.donationNo }}</td>
+              <td v-if="!projectNo">
+                <router-link class="mono" :to="`/projects/${row.projectNo}`">{{ row.projectNo }}</router-link>
+                <div class="muted small">{{ row.projectName }}</div>
+              </td>
               <td>
                 <div>{{ row.donorDisplay }}</div>
                 <div v-if="row.anonymous" class="muted small">匿名</div>
@@ -325,13 +343,14 @@ onMounted(load)
               <td>
                 <div class="action-cell">
                   <button
-                    v-if="isPending(row)"
+                    v-if="canConfirm(row)"
                     class="btn sm link"
                     type="button"
                     @click="openConfirm(row)"
                   >
                     核对
                   </button>
+                  <span v-else-if="isPending(row)" class="muted small">项目已结束，不可入账</span>
                   <button
                     v-if="canFlag(row)"
                     class="btn sm link danger-link"
@@ -370,9 +389,7 @@ onMounted(load)
       />
     </PageState>
 
-    <div class="footnote" style="text-align: left">
-      口径：登记 ≠ 入账；只有 VERIFIED 才递增项目 raisedAmount。ABNORMAL 保持原进度，实收金额写入审计日志。
-    </div>
+
 
     <el-dialog v-model="confirmVisible" title="核对捐赠入账" width="540px" append-to-body>
       <div v-if="confirming" class="confirm-body">
@@ -387,7 +404,6 @@ onMounted(load)
           <input v-model="note" class="input" maxlength="255" placeholder="金额不一致时必须说明原因" />
         </div>
         <div v-if="confirmError" class="field-error">{{ confirmError }}</div>
-        <div class="notice">实收金额与登记金额不一致时转 ABNORMAL，不计入项目进度。</div>
       </div>
 
       <template #footer>
@@ -399,7 +415,7 @@ onMounted(load)
     </el-dialog>
 
     <el-dialog v-model="voucherVisible" title="捐赠凭证" width="720px" append-to-body>
-      <PhotoGallery :file-ids="voucherPreview" empty-text="未上传凭证" />
+      <PhotoGallery :file-ids="voucherPreview" />
     </el-dialog>
 
     <el-dialog v-model="flagVisible" title="标记凭证异常" width="520px" append-to-body>
@@ -420,9 +436,6 @@ onMounted(load)
           />
         </div>
         <div v-if="flagError" class="field-error">{{ flagError }}</div>
-        <div class="notice">
-          已入账（VERIFIED）的流水不能直接标异常，需先冲正；这里只处理待核对与已异常流水。
-        </div>
       </div>
       <template #footer>
         <button class="btn ghost" type="button" @click="flagVisible = false">取消</button>
@@ -435,10 +448,6 @@ onMounted(load)
 </template>
 
 <style scoped>
-.batch-hint {
-  font-size: 11px;
-}
-
 .batch-report {
   margin-bottom: 12px;
 }

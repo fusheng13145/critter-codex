@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import * as fundApi from '@/api/fund'
 import { BizError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import PageHero from '@/components/PageHero.vue'
 import SectionTabs from '@/components/SectionTabs.vue'
+import { FUND_TABS } from '@/constants/navigation'
 import PanelCard from '@/components/PanelCard.vue'
 import { dateTime, money, statusLabel } from '@/utils/format'
 import type { ExportAccepted, ExportTask, LedgerResult, ProjectSummary } from '@/api/types'
@@ -36,9 +37,24 @@ const entries = computed(() => {
   return typeFilter.value ? list.filter((item) => item.type === typeFilter.value) : list
 })
 
+/** 台账一次返回全区间流水，页面按 20 笔分页，避免几千行同时渲染。 */
+const page = ref(1)
+const PAGE_SIZE = 20
+const totalPages = computed(() => Math.max(1, Math.ceil(entries.value.length / PAGE_SIZE)))
+const pagedEntries = computed(() => entries.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE))
+
+watch(typeFilter, () => {
+  page.value = 1
+})
+
+function goPage(next: number): void {
+  page.value = Math.min(totalPages.value, Math.max(1, next))
+}
+
 async function load(): Promise<void> {
   loading.value = true
   errorText.value = ''
+  page.value = 1
   try {
     data.value = await fundApi.fetchLedger({
       from: query.from || undefined,
@@ -140,24 +156,18 @@ onMounted(() => {
 
 <template>
   <div>
-    <PageHero title="资金台账" desc="逐笔核对每一笔入账与支出；合计恒等于已入账捐赠减已复核支出。">
+    <PageHero title="资金台账">
       <template #actions>
-        <button class="btn ghost" type="button" :disabled="loading" @click="load">刷新台账</button>
+        <button class="btn ghost" type="button" :disabled="loading" @click="load">刷新</button>
         <button class="btn" type="button" :disabled="exporting || loading" @click="exportLedger">
           {{ exporting ? '导出中…' : '导出台账' }}
         </button>
       </template>
     </PageHero>
 
-    <SectionTabs
-      :items="[
-        { label: '募捐项目', path: '/projects', matchPrefix: true },
-        { label: '资金台账', path: '/ledger' },
-        { label: '支出复核', path: '/expenses', adminOnly: true },
-      ]"
-    />
+    <SectionTabs :items="FUND_TABS" />
 
-    <div v-if="!auth.isAdmin" class="notice">资金台账含捐赠人展示名与支出详情，仅管理员可查看。</div>
+    <div v-if="!auth.isAdmin" class="notice">仅管理员可读</div>
 
     <template v-else>
       <div class="toolbar">
@@ -178,7 +188,7 @@ onMounted(() => {
 
       <div v-if="exportError" class="notice">{{ exportError }}</div>
       <div v-else-if="exportTask?.status === 'RUNNING'" class="notice">
-        台账超过 5 万行，已转异步导出（taskId {{ exportTask.taskId }}，已处理 {{ exportTask.rows }} 行）。
+        异步导出中（taskId {{ exportTask.taskId }}，已处理 {{ exportTask.rows }} 行）
       </div>
 
       <div v-if="errorText" class="notice">{{ errorText }}</div>
@@ -208,14 +218,14 @@ onMounted(() => {
           </div>
         </div>
 
-        <PanelCard title="逐笔流水" :more="`${entries.length} 笔`">
+        <PanelCard title="逐笔流水">
           <div class="toolbar inner">
             <select v-model="typeFilter" class="select">
               <option value="">全部方向</option>
               <option value="INCOME">收入</option>
               <option value="EXPENSE">支出</option>
             </select>
-            <span class="muted small">方向由后端按状态判定，前端不推断。</span>
+            <span class="muted small"></span>
           </div>
 
           <div v-if="!entries.length" class="muted empty-line">当前条件下没有流水</div>
@@ -234,7 +244,7 @@ onMounted(() => {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="entry in entries" :key="`${entry.type}-${entry.refNo}`">
+                <tr v-for="entry in pagedEntries" :key="`${entry.type}-${entry.refNo}`">
                   <td class="muted small">{{ dateTime(entry.occurredAt) }}</td>
                   <td>
                     <span class="tag" :class="entry.type === 'INCOME' ? 'income' : 'expense'">
@@ -259,11 +269,14 @@ onMounted(() => {
               </tbody>
             </table>
           </div>
+          <div class="pager">
+            <span class="muted">第 {{ page }} / {{ totalPages }} 页 · 每页 {{ PAGE_SIZE }} 笔</span>
+            <button class="btn sm ghost" type="button" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
+            <button class="btn sm ghost" type="button" :disabled="page >= totalPages" @click="goPage(page + 1)">下一页</button>
+          </div>
         </PanelCard>
 
-        <div class="footnote" style="text-align: left">
-          收入 = 已核对入账捐赠（VERIFIED）；支出 = 已复核支出（APPROVED）。待核对与待复核均不进入台账。
-        </div>
+
       </template>
     </template>
   </div>

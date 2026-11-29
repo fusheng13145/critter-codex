@@ -175,6 +175,6 @@ class TnrControllerTests {
     private TnrNodeView node(TnrStage stage, int hour, int minute) {
         return new TnrNodeView(stage, 9L, "王医生",
                 LocalDateTime.of(2026, 11, 21, hour, minute),
-                "节点备注", List.of("F20261121001"));
+                "节点备注", List.of("F20261121001"), null, null, null, null);
     }
 }

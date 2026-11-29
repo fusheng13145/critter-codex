@@ -16,6 +16,9 @@ import com.just.critter.domain.statemachine.TransitionContext;
 import com.just.critter.mapper.AnimalMapper;
 import com.just.critter.mapper.AnimalStatusLogMapper;
 import com.just.critter.mapper.HealthRecordMapper;
+import com.just.critter.interaction.repository.InteractionRepository;
+import com.just.critter.message.repository.MessageRepository;
+import com.just.critter.message.service.MessageWrite;
 import com.just.critter.support.exception.BusinessException;
 import com.just.critter.support.exception.ErrorCode;
 import org.springframework.stereotype.Service;
@@ -39,15 +42,20 @@ public class AnimalStatusService {
     private final AnimalStatusLogMapper statusLogs;
     private final HealthRecordMapper healthRecords;
     private final AnimalDeathService animalDeaths;
+    private final InteractionRepository follows;
+    private final MessageRepository messages;
     private final Clock clock;
 
     public AnimalStatusService(AnimalMapper animals, AnimalStatusLogMapper statusLogs,
                                HealthRecordMapper healthRecords, AnimalDeathService animalDeaths,
+                               InteractionRepository follows, MessageRepository messages,
                                Clock clock) {
         this.animals = animals;
         this.statusLogs = statusLogs;
         this.healthRecords = healthRecords;
         this.animalDeaths = animalDeaths;
+        this.follows = follows;
+        this.messages = messages;
         this.clock = clock;
     }
 
@@ -96,9 +104,23 @@ public class AnimalStatusService {
         if (next == AnimalStatus.DECEASED) {
             animalDeaths.onDeath(animal.getId(), animal.getCode(), operatorId, now);
         }
+        notifyFollowers(animal, next, now);
 
         return new AnimalStatusResult(animal.getCode(), next,
                 StateMachines.animal().allowedTargets(next), toOffset(now));
+    }
+
+    /** 关注该动物的用户收到状态变更提醒（FOLLOW_UPDATE）；通知为旁路，不阻断主事务。 */
+    private void notifyFollowers(Animal animal, AnimalStatus next, LocalDateTime now) {
+        List<Long> followerIds = follows.findFollowerIds("ANIMAL", animal.getCode());
+        if (followerIds.isEmpty()) {
+            return;
+        }
+        String title = "动物 " + animal.getCode() + " 状态更新：" + next.label();
+        for (Long receiverId : followerIds) {
+            messages.insert(new MessageWrite(receiverId, "FOLLOW_UPDATE", title,
+                    "ANIMAL", animal.getCode(), null, now));
+        }
     }
 
     public List<AnimalStatusLogView> history(String code) {

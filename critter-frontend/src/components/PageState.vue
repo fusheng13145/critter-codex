@@ -1,70 +1,56 @@
 <script setup lang="ts">
 /**
- * 页面状态容器：把"加载中 / 请求失败 / 暂无数据"三种分支收口，
- * 页面只关心成功态，避免每个列表页重复写三层 v-if。
+ * 页面状态容器：加载、失败、空三种分支收口，页面只关心成功态。
+ * 加载时保留页面内容与高度，不再插入闪动的骨架条；数据到了原地替换，
+ * 避免每次切换页签都先看到一段骨架动画。
  */
 defineProps<{
   loading?: boolean
   error?: string
   empty?: boolean
-  loadingText?: string
+  /** 空态文案：说明是“没有数据”而不是页面没加载出来。 */
   emptyText?: string
 }>()
 </script>
 
 <template>
-  <div v-if="loading" class="page-state" role="status">
-    <span class="pulse" />
-    <span>{{ loadingText ?? '正在读取数据…' }}</span>
+  <div v-if="error" class="notice">{{ error }}</div>
+  <div v-else-if="loading" class="state-loading" aria-busy="true">
+    <slot />
   </div>
-  <div v-else-if="error" class="notice">{{ error }}</div>
-  <div v-else-if="empty" class="page-state">
-    <span class="ring" />
-    <span>{{ emptyText ?? '暂无数据' }}</span>
+  <div v-else-if="empty" class="state-empty" role="status">
+    <span />
+    <p>{{ emptyText || '暂无数据' }}</p>
   </div>
   <slot v-else />
 </template>
 
 <style scoped>
-.page-state {
+.state-loading {
+  /* 首次进入时只占住内容高度，不做骨架动画；已有数据时原地保留，避免闪烁。 */
+  min-height: 120px;
+}
+
+.state-empty {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-height: 120px;
-  padding: 24px;
-  color: var(--muted);
-  background: var(--panel);
+  gap: 9px;
+  min-height: 108px;
   border: 1px dashed var(--line);
   border-radius: var(--radius);
-  font-size: 13px;
 }
 
-.pulse {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-  animation: pulse 1.1s ease-in-out infinite;
+.state-empty span {
+  width: 28px;
+  height: 2px;
+  background: var(--line);
 }
 
-.ring {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 2px solid var(--line);
-  border-top-color: var(--accent-2);
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: scale(0.9);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.15);
-  }
+.state-empty p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
 }
 </style>

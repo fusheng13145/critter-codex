@@ -105,9 +105,67 @@ export const MESSAGE_TYPE_LABELS: Record<string, string> = {
   ORDER_PROGRESS: '工单进展',
   APPROVAL_RESULT: '审批结果',
   HEALTH_REMINDER: '健康提醒',
+  FOLLOW_UPDATE: '关注更新',
+  ANIMAL_DECEASED: '动物离世',
   ANIMAL_DEATH: '动物离世',
   CARE_REMINDER: '计划提醒',
   VOLUNTEER_SUSPEND: '志愿暂停',
+}
+
+/** 离校领养申请状态（FR-C-07）。 */
+export const ADOPTION_REQUEST_STATUS_LABELS: Record<string, string> = {
+  PENDING_AUDIT: '待审核',
+  APPROVED: '已通过',
+  REJECTED: '已驳回',
+  ADOPTED: '已离校领养',
+}
+
+export function adoptionRequestStatusLabel(code: string | null | undefined): string {
+  if (!code) return '—'
+  return ADOPTION_REQUEST_STATUS_LABELS[code] ?? code
+}
+
+export function adoptionRequestStatusType(
+  code: string | null | undefined,
+): 'success' | 'warning' | 'danger' | 'info' {
+  if (code === 'ADOPTED') return 'success'
+  if (code === 'APPROVED') return 'success'
+  if (code === 'REJECTED') return 'danger'
+  return 'warning'
+}
+
+/** 探视预约状态（FR-C-06）。 */
+export const VISIT_STATUS_LABELS: Record<string, string> = {
+  PENDING: '待审批',
+  APPROVED: '已通过',
+  REJECTED: '已驳回',
+  COMPLETED: '已完成',
+}
+
+export function visitStatusLabel(code: string | null | undefined): string {
+  if (!code) return '—'
+  return VISIT_STATUS_LABELS[code] ?? code
+}
+
+export function visitStatusType(
+  code: string | null | undefined,
+): 'success' | 'warning' | 'danger' | 'info' {
+  if (code === 'APPROVED' || code === 'COMPLETED') return 'success'
+  if (code === 'REJECTED') return 'danger'
+  return 'warning'
+}
+
+/** 志愿者身份状态（含被暂停接单 FR-V-04）。 */
+export const VOLUNTEER_STATUS_LABELS: Record<string, string> = {
+  PENDING: '待审核',
+  ACTIVE: '已通过',
+  REJECTED: '已驳回',
+  SUSPENDED: '已暂停接单',
+}
+
+export function volunteerStatusLabel(code: string | null | undefined): string {
+  if (!code) return '—'
+  return VOLUNTEER_STATUS_LABELS[code] ?? code
 }
 
 export function messageTypeLabel(code: string | null | undefined): string {
@@ -185,8 +243,7 @@ export function percent(value: number | null | undefined): string {
 }
 
 /** 相对时间：列表里的"10 分钟前"，超过 7 天回落到日期。 */
-export function relativeTime(value: string | null | undefined): string {
-  if (!value) return '—'
+export function relativeTime(value: string | null | undefined): string {  if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
   const diff = Date.now() - date.getTime()
@@ -196,4 +253,16 @@ export function relativeTime(value: string | null | undefined): string {
   if (diff < 24 * 60 * minute) return `${Math.floor(diff / (60 * minute))} 小时前`
   if (diff < 7 * 24 * 60 * minute) return `${Math.floor(diff / (24 * 60 * minute))} 天前`
   return dateOnly(value)
+}
+
+/** 后端 OffsetDateTime 提交：携带本机时区偏移，形如 2026-11-30T10:00:00+08:00。 */
+export function toOffsetIso(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const offsetMinutes = -date.getTimezoneOffset()
+  const sign = offsetMinutes >= 0 ? '+' : '-'
+  const hours = pad(Math.floor(Math.abs(offsetMinutes) / 60))
+  const minutes = pad(Math.abs(offsetMinutes) % 60)
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+    + `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+    + `${sign}${hours}:${minutes}`
 }

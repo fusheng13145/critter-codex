@@ -108,7 +108,7 @@ class DictServiceTest {
         });
 
         DictDtos.DictView view = service.create(
-                new DictDtos.DictCreateRequest("animal_color", "smoke", "烟灰色", null));
+                new DictDtos.DictCreateRequest("animal_color", "smoke", "烟灰色", null, null));
 
         ArgumentCaptor<SysDict> captor = ArgumentCaptor.forClass(SysDict.class);
         verify(dicts).insert(captor.capture());
@@ -125,7 +125,7 @@ class DictServiceTest {
         when(dicts.selectCount(any())).thenReturn(1L);
 
         assertThatThrownBy(() -> service.create(
-                new DictDtos.DictCreateRequest("ANIMAL_COLOR", "SMOKE", "再一个烟灰色", 9)))
+                new DictDtos.DictCreateRequest("ANIMAL_COLOR", "SMOKE", "再一个烟灰色", null, 9)))
                 .extracting(ex -> ((BusinessException) ex).getCode())
                 .isEqualTo(ErrorCode.CODE_DUPLICATED.getCode());
     }
@@ -139,7 +139,7 @@ class DictServiceTest {
         when(dicts.selectById(42L)).thenReturn(existing, updated);
         when(dicts.updateById(any(SysDict.class))).thenReturn(1);
 
-        DictDtos.DictView view = service.update(42L, new DictDtos.DictUpdateRequest(null, null, false));
+        DictDtos.DictView view = service.update(42L, new DictDtos.DictUpdateRequest(null, null, null, false));
 
         assertThat(view.enabled()).isFalse();
         verify(audit).success(eq("DICT_UPDATE"), any(), any(), any(), any());

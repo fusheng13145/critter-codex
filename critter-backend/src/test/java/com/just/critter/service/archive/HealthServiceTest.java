@@ -143,6 +143,25 @@ class HealthServiceTest {
     }
 
     @Test
+    @DisplayName("查询：逾期记录置顶，逾期组按计划日期升序，其余按记录时间倒序")
+    void list_prioritizes_overdue_records_to_top() {
+        when(animals.selectByCode("CAT-2026-001")).thenReturn(existing());
+        when(healthRecords.selectList(any())).thenReturn(List.of(
+                record(3L, HealthType.WEIGHT, LocalDateTime.of(2026, 11, 21, 10, 0), "4.2kg", null),
+                record(2L, HealthType.VACCINE, LocalDateTime.of(2026, 11, 10, 9, 0), "猫三联第二针",
+                        LocalDate.of(2026, 11, 18)),
+                record(1L, HealthType.MEDICATION, LocalDateTime.of(2026, 11, 8, 9, 0), "外用药",
+                        LocalDate.of(2026, 11, 15))));
+
+        List<HealthRecordView> views = service.list("CAT-2026-001");
+
+        assertThat(views).extracting(HealthRecordView::id).containsExactly(1L, 2L, 3L);
+        assertThat(views.get(0).overdue()).isTrue();
+        assertThat(views.get(1).overdue()).isTrue();
+        assertThat(views.get(2).overdue()).isFalse();
+    }
+
+    @Test
     @DisplayName("查询：编号不存在 30410；空记录返回空数组")
     void list_handles_missing_animal_and_empty_records() {
         when(animals.selectByCode("CAT-2026-999")).thenReturn(null);

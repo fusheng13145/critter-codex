@@ -113,6 +113,21 @@ public class UserController {
         return Result.ok(userService.reviewApplication(id, approve, request.reason(), request.expireHours()));
     }
 
+    /** 后台申诉队列：账号禁用救济通道的处置入口，仅系统管理员。 */
+    @GetMapping("/appeals")
+    @RequireRoles({"SYS_ADMIN", "SYSTEM_ADMIN"})
+    public Result<List<AppealDtos.AppealView>> listAppeals(@RequestParam(required = false) String status) {
+        return Result.ok(appealService.listAll(status));
+    }
+
+    @PutMapping("/appeals/{id}")
+    @RequireRoles({"SYS_ADMIN", "SYSTEM_ADMIN"})
+    public Result<AppealDtos.AppealView> handleAppeal(@PathVariable long id,
+                                                      @Valid @RequestBody AppealDtos.HandleAppealRequest request) {
+        boolean approve = "APPROVE".equalsIgnoreCase(request.decision().trim());
+        return Result.ok(appealService.handle(id, approve, request.note()));
+    }
+
     private static String clientIp(jakarta.servlet.http.HttpServletRequest request) {
         String forwarded = request.getHeader("X-Forwarded-For");
         if (forwarded != null && !forwarded.isBlank()) {

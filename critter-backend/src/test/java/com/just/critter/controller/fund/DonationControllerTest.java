@@ -1,6 +1,7 @@
 package com.just.critter.controller.fund;
 
 import com.just.critter.domain.enums.DonationStatus;
+import com.just.critter.domain.enums.ProjectStatus;
 import com.just.critter.service.fund.BatchConfirmResult;
 import com.just.critter.service.fund.BatchFailure;
 import com.just.critter.service.fund.ConfirmDonationCommand;
@@ -112,6 +113,7 @@ class DonationControllerTest {
     void list_parses_filters() throws Exception {
         when(donationService.search(any(), any())).thenReturn(PageResult.of(
                 List.of(new DonationSummary("DN202611210031", "PRJ-2026-007", "冬季流浪猫医疗基金",
+                        ProjectStatus.FUNDING,
                         9001L, "小林", 20_000, false, "给小猫加餐", List.of("file-1"),
                         DonationStatus.PENDING_VERIFY, null, null, null,
                         OffsetDateTime.parse("2026-11-21T10:31:00+08:00"),
