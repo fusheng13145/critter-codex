@@ -24,6 +24,21 @@ spring:
       max-file-size: 5MB
       max-request-size: 10MB
 
+  # 注册/找回密码验证码邮件。账号与授权码走环境变量，避免写入仓库。
+  mail:
+    host: ${MAIL_HOST:smtp.qq.com}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.ssl.enable: true
+      mail.smtp.ssl.trust: ${MAIL_HOST:smtp.qq.com}
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
@@ -49,10 +64,10 @@ critter:
     aes-key: "qyWL2026CritterAESKey0123456789=="
     cors-allowed-origins: "http://localhost:5173,http://127.0.0.1:5173"
   register:
-    # 学号必须 10 位数字；邮箱必须命中下列域名之一
-    allowed-email-domains: "just.edu.cn,stu.just.edu.cn"
-    # 课程演示环境没有邮件通道：验证码直接回传在 data.devCode，生产置 false
-    expose-verification-code: true
+    # 学号必须 1—20 位数字/字母/连字符；邮箱只校验格式，不限校内域名
+    # 生产/验收口径：验证码只发邮箱，不在响应与页面回显。
+    mail-enabled: ${MAIL_ENABLED:true}
+    expose-verification-code: false
     code-ttl-seconds: 300
   login:
     max-failures: 5
@@ -73,3 +88,10 @@ critter:
   certificate:
     # 留空则自动探测系统字体；Docker 镜像建议装 fonts-noto-cjk 并指向该字体
     font-path: ""
+  maintenance:
+    # FR-SYS-04 备份导出与演示数据重置；仅本地演示环境启用
+    host: 127.0.0.1
+    port: 3306
+    username: root
+    password: "1234"
+    database: critter_codex

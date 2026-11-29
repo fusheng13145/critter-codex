@@ -44,6 +44,8 @@ public class UserService {
 
     private static final Set<String> APPLICABLE_ROLES = Set.of("ADOPTER", "VOLUNTEER");
     private static final Set<String> USER_STATUSES = Set.of("ACTIVE", "DISABLED", "LOCKED", "PENDING");
+    /** 临时授权有效期：审批通过后 24 小时自动失效。 */
+    private static final long TEMPORARY_GRANT_HOURS = 24;
 
     private final SysUserMapper userMapper;
     private final SysUserRoleMapper userRoleMapper;
@@ -84,7 +86,7 @@ public class UserService {
             }
         }
         return new UserDtos.ProfileResponse(user.getId(), user.getUserNo(), user.getEmail(), user.getNickname(),
-                user.getDept(), plainPhone, AesCipher.mask(plainPhone), user.getPrimaryRole(),
+                user.getSchool(), user.getDept(), plainPhone, AesCipher.mask(plainPhone), user.getPrimaryRole(),
                 MenuMatrix.roleLabel(user.getPrimaryRole()), new ArrayList<>(roles), menus,
                 user.getStatus(), user.getCreatedAt());
     }
@@ -95,6 +97,7 @@ public class UserService {
         SysUser patch = new SysUser();
         patch.setId(userId);
         patch.setNickname(request.nickname().trim());
+        patch.setSchool(request.school() == null ? null : request.school().trim());
         patch.setDept(request.dept() == null ? null : request.dept().trim());
         String phone = request.phone();
         boolean clearPhone = phone != null && phone.isBlank();
@@ -102,6 +105,7 @@ public class UserService {
             userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
                     .eq(SysUser::getId, userId)
                     .set(SysUser::getNickname, patch.getNickname())
+                    .set(SysUser::getSchool, patch.getSchool())
                     .set(SysUser::getDept, patch.getDept())
                     .set(SysUser::getPhone, null));
         } else {
@@ -110,8 +114,10 @@ public class UserService {
         }
         auditLog.success("PROFILE_UPDATE", "sys_user", before.getUserNo(),
                 Map.of("nickname", before.getNickname() == null ? "" : before.getNickname(),
+                        "school", before.getSchool() == null ? "" : before.getSchool(),
                         "dept", before.getDept() == null ? "" : before.getDept()),
                 Map.of("nickname", patch.getNickname(),
+                        "school", patch.getSchool() == null ? "" : patch.getSchool(),
                         "dept", patch.getDept() == null ? "" : patch.getDept()));
         return profile(userId);
     }
@@ -194,7 +200,8 @@ public class UserService {
     }
 
     @Transactional
-    public UserDtos.ApplicationView reviewApplication(long applicationId, boolean approve, String reason) {
+    public UserDtos.ApplicationView reviewApplication(long applicationId, boolean approve, String reason,
+                                                      boolean temporary) {
         SysUserRole row = userRoleMapper.selectById(applicationId);
         if (row == null) {
             throw new BusinessException(ErrorCode.RECORD_NOT_FOUND);
@@ -210,13 +217,17 @@ public class UserService {
             patch.setApplyReason(row.getApplyReason() + " ｜ 审批意见：" + reason.trim());
         }
         if (approve) {
-            patch.setGrantedAt(LocalDateTime.now());
+            LocalDateTime now = LocalDateTime.now();
+            patch.setGrantedAt(now);
             patch.setGrantedBy(reviewer.id());
+            if (temporary) {
+                patch.setExpireAt(now.plusHours(TEMPORARY_GRANT_HOURS));
+            }
         }
         userRoleMapper.updateById(patch);
         auditLog.success(approve ? "ROLE_APPROVE" : "ROLE_REJECT", "sys_user_role",
                 String.valueOf(applicationId), Map.of("status", "PENDING"),
-                Map.of("status", patch.getStatus()));
+                Map.of("status", patch.getStatus(), "temporary", temporary));
         return toApplication(userRoleMapper.selectById(applicationId));
     }
 
@@ -311,7 +322,7 @@ public class UserService {
     private UserDtos.ApplicationView toApplication(SysUserRole row) {
         return new UserDtos.ApplicationView(row.getId(), row.getRoleCode(),
                 MenuMatrix.roleLabel(row.getRoleCode()), row.getStatus(), row.getApplyReason(),
-                row.getCreatedAt(), row.getGrantedBy());
+                row.getCreatedAt(), row.getGrantedBy(), row.getExpireAt());
     }
 
     private SysUser requireUser(long userId) {

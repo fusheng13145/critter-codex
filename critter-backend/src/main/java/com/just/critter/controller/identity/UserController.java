@@ -22,8 +22,8 @@ import java.util.List;
 
 /**
  * 用户与身份治理：个人中心（P11）与后台用户页（P10）。
- * 权限口径：本人资料任何登录用户可改；用户列表与禁用只给系统管理员；
- * 身份申请审核给动物管理员与系统管理员（属治理动作，不涉及业务审核权）。
+ * 权限口径：本人资料任何登录用户可改；用户列表、禁用与身份申请审批
+ * 只给系统管理员（身份治理属平台侧，动物管理员不参与）。
  */
 @RestController
 @RequestMapping("/api/v1/users")
@@ -100,17 +100,33 @@ public class UserController {
     }
 
     @GetMapping("/applications")
-    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"SYS_ADMIN", "SYSTEM_ADMIN"})
     public Result<List<UserDtos.ApplicationView>> pendingApplications() {
         return Result.ok(userService.pendingApplications());
     }
 
     @PutMapping("/applications/{id}")
-    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"SYS_ADMIN", "SYSTEM_ADMIN"})
     public Result<UserDtos.ApplicationView> review(@PathVariable long id,
                                                    @Valid @RequestBody UserDtos.ReviewRequest request) {
         boolean approve = "APPROVE".equalsIgnoreCase(request.decision().trim());
-        return Result.ok(userService.reviewApplication(id, approve, request.reason()));
+        boolean temporary = Boolean.TRUE.equals(request.temporary());
+        return Result.ok(userService.reviewApplication(id, approve, request.reason(), temporary));
+    }
+
+    /** 后台申诉队列：账号禁用救济通道的处置入口，仅系统管理员。 */
+    @GetMapping("/appeals")
+    @RequireRoles({"SYS_ADMIN", "SYSTEM_ADMIN"})
+    public Result<List<AppealDtos.AppealView>> listAppeals(@RequestParam(required = false) String status) {
+        return Result.ok(appealService.listAll(status));
+    }
+
+    @PutMapping("/appeals/{id}")
+    @RequireRoles({"SYS_ADMIN", "SYSTEM_ADMIN"})
+    public Result<AppealDtos.AppealView> handleAppeal(@PathVariable long id,
+                                                      @Valid @RequestBody AppealDtos.HandleAppealRequest request) {
+        boolean approve = "APPROVE".equalsIgnoreCase(request.decision().trim());
+        return Result.ok(appealService.handle(id, approve, request.note()));
     }
 
     private static String clientIp(jakarta.servlet.http.HttpServletRequest request) {

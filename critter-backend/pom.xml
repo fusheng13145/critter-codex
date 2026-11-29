@@ -56,6 +56,11 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
 		</dependency>
+		<!-- 注册/找回密码验证码邮件（QQ 邮箱 SMTP），未配置时由 VerificationMailService 明确拒绝 -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-mail</artifactId>
+		</dependency>
 		<!-- 仅用 BCrypt，不引入完整 Spring Security，避免默认登录页与 CSRF 干扰前后端分离 -->
 		<dependency>
 			<groupId>org.springframework.security</groupId>

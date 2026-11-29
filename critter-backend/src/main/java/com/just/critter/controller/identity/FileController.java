@@ -23,6 +23,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 
 /**
  * 附件接口：两步上传（先 POST /files 拿 fileId，再挂业务）。
@@ -55,10 +56,19 @@ public class FileController {
     }
 
     @PutMapping("/{fileId}/audit")
-    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<FileDtos.FileMeta> audit(@PathVariable String fileId,
                                            @RequestParam(defaultValue = "PASS") String decision) {
         return Result.ok(fileService.audit(fileId, decision));
+    }
+
+    /** 素材审核队列：动物管理员查看待审/已审附件。 */
+    @GetMapping("/audit-queue")
+    @RequireRoles({"ANIMAL_ADMIN"})
+    public Result<List<FileDtos.FileMeta>> auditQueue(
+            @RequestParam(required = false) String auditStatus,
+            @RequestParam(required = false) String bizType) {
+        return Result.ok(fileService.listQueue(auditStatus, bizType));
     }
 
     /** 免登录白名单里的唯一入口：公开照片（已审核的 ANIMAL_PUBLIC）可匿名取，其余需登录。 */

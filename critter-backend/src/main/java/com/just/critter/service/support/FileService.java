@@ -27,6 +27,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -53,7 +54,8 @@ public class FileService {
             "webp", "image/webp", "pdf", "application/pdf");
     private static final Set<String> ALLOWED_BIZ_TYPES = Set.of(
             "AVATAR", "ANIMAL_PUBLIC", "PROJECT_COVER", "PROJECT_SETTLEMENT", "EXPENSE_VOUCHER",
-            "ADOPTION_VOUCHER", "REPORT_PHOTO", "VISIT_PHOTO", "GENERAL");
+            "ADOPTION_VOUCHER", "REPORT_PHOTO", "VISIT_PHOTO", "PATROL", "TASK_CHECKIN",
+            "GENERAL");
     /** 这几类要审核通过才能在公开页出现 */
     private static final Set<String> AUDIT_REQUIRED = Set.of("ANIMAL_PUBLIC", "PROJECT_COVER");
 
@@ -175,6 +177,15 @@ public class FileService {
         auditLog.success("FILE_AUDIT", "sys_file", fileId,
                 Map.of("auditStatus", row.getAuditStatus()), Map.of("auditStatus", target));
         return meta(fileId);
+    }
+
+    /** 素材审核队列：可按审核状态与业务类型过滤，最新在前。 */
+    public List<FileDtos.FileMeta> listQueue(String auditStatus, String bizType) {
+        List<SysFile> rows = fileMapper.selectList(Wrappers.<SysFile>lambdaQuery()
+                .eq(auditStatus != null && !auditStatus.isBlank(), SysFile::getAuditStatus, auditStatus)
+                .eq(bizType != null && !bizType.isBlank(), SysFile::getBizType, bizType)
+                .orderByDesc(SysFile::getId));
+        return rows.stream().map(row -> meta(row.getFileId())).toList();
     }
 
     private SysFile requireFile(String fileId) {        SysFile row = fileMapper.selectOne(Wrappers.<SysFile>lambdaQuery()

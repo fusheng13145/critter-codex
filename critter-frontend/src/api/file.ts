@@ -1,5 +1,5 @@
-import { get, post } from './http'
-import type { UploadResult } from './types'
+import { get, post, put } from './http'
+import type { FileMeta, UploadResult } from './types'
 
 /** 附件：两步上传的第一步（先拿 fileId，再挂业务对象） */
 
@@ -18,4 +18,17 @@ export function fetchFileMeta(fileId: string): Promise<unknown> {
 /** 公开照片可直接给 <img src>，私有附件需带令牌（前端用 blob 方式取） */
 export function fileContentUrl(fileId: string): string {
   return `/api/v1/files/${fileId}/content`
+}
+
+/** 素材审核队列（仅动物管理员）：可按审核状态与业务类型过滤。 */
+export function fetchAuditQueue(params?: {
+  auditStatus?: string
+  bizType?: string
+}): Promise<FileMeta[]> {
+  return get<FileMeta[]>('/files/audit-queue', params)
+}
+
+/** 审核附件：decision=PASS 通过 / REJECTED 驳回（decision 走 query 参数）。 */
+export function auditFile(fileId: string, decision: 'PASS' | 'REJECTED'): Promise<FileMeta> {
+  return put<FileMeta>(`/files/${fileId}/audit`, null, { decision })
 }

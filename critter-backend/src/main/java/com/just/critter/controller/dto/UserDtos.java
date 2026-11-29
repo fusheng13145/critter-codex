@@ -19,6 +19,7 @@ public final class UserDtos {
             String userNo,
             String email,
             String nickname,
+            String school,
             String dept,
             String phone,
             String phoneMasked,
@@ -36,7 +37,8 @@ public final class UserDtos {
     public record UpdateProfileRequest(
             @NotBlank(message = "昵称不能为空")
             @Size(min = 2, max = 16, message = "昵称长度需在 2—16 字之间") String nickname,
-            @Size(max = 64, message = "院系名称过长") String dept,
+            @Size(max = 64, message = "学校名称过长") String school,
+            @Size(max = 64, message = "学院名称过长") String dept,
             @Pattern(regexp = "^$|^1\\d{10}$", message = "手机号格式不正确") String phone) {
     }
 
@@ -63,7 +65,8 @@ public final class UserDtos {
             String status,
             String reason,
             LocalDateTime appliedAt,
-            Long grantedBy) {
+            Long grantedBy,
+            LocalDateTime expireAt) {
     }
 
     public record LoginLogView(Long id, String action, String result, String ip,
@@ -96,6 +99,7 @@ public final class UserDtos {
 
     public record ReviewRequest(
             @NotBlank(message = "请选择审核结果") String decision,
-            @Size(max = 255, message = "审核意见过长") String reason) {
+            @Size(max = 255, message = "审核意见过长") String reason,
+            Boolean temporary) {
     }
 }

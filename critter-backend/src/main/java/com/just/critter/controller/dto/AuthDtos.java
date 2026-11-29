@@ -14,10 +14,11 @@ public final class AuthDtos {
 
     public record RegisterRequest(
             @NotBlank(message = "请输入学号") String account,
-            @NotBlank(message = "请输入校园邮箱") @Email(message = "邮箱格式不正确") String email,
+            @NotBlank(message = "请输入邮箱") @Email(message = "邮箱格式不正确") String email,
             @NotBlank(message = "请输入密码") String password,
             @NotBlank(message = "请输入昵称") String nickname,
-            String dept,
+            @NotBlank(message = "请输入学校") String school,
+            @NotBlank(message = "请输入学院") String dept,
             String phone) {
     }
 
@@ -34,7 +35,7 @@ public final class AuthDtos {
     }
 
     public record LoginRequest(
-            @NotBlank(message = "请输入学号或校园邮箱") String account,
+            @NotBlank(message = "请输入学号或邮箱") String account,
             @NotBlank(message = "请输入密码") String password) {
     }
 
@@ -60,17 +61,17 @@ public final class AuthDtos {
 
     // ---------------- 找回密码（接口设计 §6.1 第 6—7 项） ----------------
 
-    /** 发验证码：账号可以是学号或校园邮箱，与登录口径一致。 */
+    /** 发验证码：账号可以是学号或邮箱，与登录口径一致。 */
     public record ResetCodeRequest(
-            @NotBlank(message = "请输入学号或校园邮箱") String account) {
+            @NotBlank(message = "请输入学号或邮箱") String account) {
     }
 
-    /** 验证码只回传到脱敏邮箱；演示环境额外回传 devCode，生产置 expose-verification-code=false。 */
+    /** 验证码通过邮件发送；devCode 仅在显式开启 expose-verification-code 的测试模式回传。 */
     public record ResetCodeResponse(String userNo, String emailMasked, Integer codeTtlSeconds, String devCode) {
     }
 
     public record ResetPasswordRequest(
-            @NotBlank(message = "请输入学号或校园邮箱") String account,
+            @NotBlank(message = "请输入学号或邮箱") String account,
             @NotBlank(message = "请输入验证码") String code,
             @NotBlank(message = "请输入新密码") String newPassword) {
     }

@@ -4,7 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import * as userApi from '@/api/user'
 import { BizError } from '@/api/http'
 import { dateTime, roleLabel, statusLabel } from '@/utils/format'
-import type { ApplicationItem, UserListItem } from '@/api/types'
+import type { ApplicationItem, AppealView, UserListItem } from '@/api/types'
 
 /**
  * 后台 · 用户与身份申请。
@@ -13,6 +13,7 @@ import type { ApplicationItem, UserListItem } from '@/api/types'
 
 const rows = ref<UserListItem[]>([])
 const applications = ref<ApplicationItem[]>([])
+const appeals = ref<AppealView[]>([])
 const total = ref(0)
 const page = ref(1)
 const size = ref(10)
@@ -20,7 +21,10 @@ const loading = ref(false)
 const keyword = ref('')
 const statusFilter = ref('')
 const roleFilter = ref('')
+const appealStatus = ref('')
 const errorText = ref('')
+/** 待审申请勾选的临时授权（24 小时后自动失效），key 为申请 id。 */
+const temporaryMap = reactive<Record<number, boolean>>({})
 
 const statusDialog = reactive({
   visible: false,
@@ -55,6 +59,52 @@ async function loadApplications(): Promise<void> {
     applications.value = await userApi.fetchPendingApplications()
   } catch {
     applications.value = []
+  }
+}
+
+async function loadAppeals(): Promise<void> {
+  try {
+    appeals.value = await userApi.fetchAppeals(appealStatus.value || undefined)
+  } catch {
+    appeals.value = []
+  }
+}
+
+async function reviewAppeal(item: AppealView, decision: 'APPROVE' | 'REJECTED'): Promise<void> {
+  let note = ''
+  if (decision === 'REJECTED') {
+    try {
+      const result = await ElMessageBox.prompt('请填写驳回理由（不少于 5 字）', '驳回账号申诉', {
+        confirmButtonText: '驳回',
+        cancelButtonText: '取消',
+        inputPlaceholder: '例如：账号违规记录核实属实，暂不予恢复',
+      })
+      note = result.value ?? ''
+    } catch {
+      return
+    }
+    if (note.trim().length < 5) {
+      ElMessage.warning('驳回理由不少于 5 个字')
+      return
+    }
+  }
+  if (decision === 'APPROVE') {
+    try {
+      await ElMessageBox.confirm('通过后账号将立即恢复正常状态。确认通过该申诉？', '通过账号申诉', {
+        confirmButtonText: '确认通过',
+        cancelButtonText: '取消',
+        type: 'warning',
+      })
+    } catch {
+      return
+    }
+  }
+  try {
+    await userApi.handleAppeal(item.id, decision, note.trim() || undefined)
+    ElMessage.success(decision === 'APPROVE' ? '已通过，账号已恢复正常' : '已驳回申诉')
+    await Promise.all([loadAppeals(), load()])
+  } catch (error) {
+    ElMessage.error(error instanceof BizError ? error.message : '处置失败')
   }
 }
 
@@ -104,9 +154,23 @@ async function review(item: ApplicationItem, decision: 'APPROVE' | 'REJECT'): Pr
       return
     }
   }
+  if (decision === 'APPROVE') {
+    try {
+      await ElMessageBox.confirm(
+        temporaryMap[item.id] === true
+          ? '通过后该身份立即生效，并在 24 小时后自动失效。确认通过？'
+          : '通过后该身份立即生效，申请人马上获得对应菜单与操作权限。确认通过？',
+        '通过身份申请',
+        { confirmButtonText: '确认通过', cancelButtonText: '取消', type: 'warning' },
+      )
+    } catch {
+      return
+    }
+  }
   try {
-    await userApi.reviewApplication(item.id, decision, reason || undefined)
-    ElMessage.success(decision === 'APPROVE' ? '已通过，该身份立即生效' : '已驳回')
+    const temporary = decision === 'APPROVE' && temporaryMap[item.id] === true
+    await userApi.reviewApplication(item.id, decision, reason || undefined, temporary || undefined)
+    ElMessage.success(decision === 'APPROVE' ? (temporary ? '已通过，临时授权 24 小时后失效' : '已通过，该身份立即生效') : '已驳回')
     await Promise.all([loadApplications(), load()])
   } catch (error) {
     ElMessage.error(error instanceof BizError ? error.message : '审核失败')
@@ -116,6 +180,7 @@ async function review(item: ApplicationItem, decision: 'APPROVE' | 'REJECT'): Pr
 onMounted(() => {
   load()
   loadApplications()
+  loadAppeals()
 })
 </script>
 
@@ -166,7 +231,7 @@ onMounted(() => {
       <el-table-column label="注册时间" width="160">
         <template #default="{ row }">{{ dateTime(row.createdAt) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="110">
+      <el-table-column label="操作" width="110" fixed="right">
         <template #default="{ row }">
           <button
             v-if="row.status !== 'DISABLED'"
@@ -201,7 +266,12 @@ onMounted(() => {
       <el-table-column label="提交时间" width="170">
         <template #default="{ row }">{{ dateTime(row.appliedAt) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="160">
+      <el-table-column label="临时授权" width="100">
+        <template #default="{ row }">
+          <input v-model="temporaryMap[row.id]" type="checkbox" title="勾选后通过的身份 24 小时后自动失效" />
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" width="160" fixed="right">
         <template #default="{ row }">
           <button class="btn sm" type="button" @click="review(row, 'APPROVE')">通过</button>
           <button class="btn sm ghost" type="button" style="margin-left: 6px" @click="review(row, 'REJECT')">驳回</button>
@@ -209,6 +279,47 @@ onMounted(() => {
       </el-table-column>
     </el-table>
     <div v-if="!applications.length" class="notice" style="margin-top: 12px">当前没有待审申请。</div>
+
+    <h2 style="margin: 24px 0 10px">账号申诉</h2>
+    <div class="toolbar" style="margin-bottom: 10px">
+      <select v-model="appealStatus" class="select" style="min-width: 130px">
+        <option value="">全部状态</option>
+        <option value="PENDING">待处理</option>
+        <option value="ACCEPTED">已通过</option>
+        <option value="REJECTED">已驳回</option>
+      </select>
+      <button class="btn" type="button" @click="loadAppeals">检索</button>
+    </div>
+    <el-table :data="appeals" stripe>
+      <el-table-column prop="userNo" label="学号" width="130" />
+      <el-table-column prop="reason" label="申诉理由" min-width="220" />
+      <el-table-column label="联系方式" width="140">
+        <template #default="{ row }">{{ row.contact ?? '未留' }}</template>
+      </el-table-column>
+      <el-table-column label="提交时间" width="160">
+        <template #default="{ row }">{{ dateTime(row.createdAt) }}</template>
+      </el-table-column>
+      <el-table-column label="状态" width="100">
+        <template #default="{ row }">
+          <span class="tag" :class="{ warn: row.status === 'PENDING', gray: row.status !== 'PENDING' }">
+            {{ row.statusLabel }}
+          </span>
+        </template>
+      </el-table-column>
+      <el-table-column label="处理意见" min-width="160">
+        <template #default="{ row }">{{ row.handleNote || '—' }}</template>
+      </el-table-column>
+      <el-table-column label="操作" width="160" fixed="right">
+        <template #default="{ row }">
+          <template v-if="row.status === 'PENDING'">
+            <button class="btn sm" type="button" @click="reviewAppeal(row, 'APPROVE')">通过</button>
+            <button class="btn sm ghost" type="button" style="margin-left: 6px" @click="reviewAppeal(row, 'REJECTED')">驳回</button>
+          </template>
+          <span v-else class="muted">已结案</span>
+        </template>
+      </el-table-column>
+    </el-table>
+    <div v-if="!appeals.length" class="notice" style="margin-top: 12px">当前没有账号申诉。</div>
 
     <el-dialog v-model="statusDialog.visible" :title="statusDialog.target === 'DISABLED' ? '禁用账号' : '启用账号'" width="460px">
       <p class="muted" style="margin-top: 0">

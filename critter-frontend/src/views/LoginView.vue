@@ -10,8 +10,9 @@ import coverPhoto from '@/assets/login-cover.jpg'
 
 /**
  * P00 登录 / 注册（含学籍校验与邮箱验证码激活）。
- * 规则与服务端一致：学号 10 位数字、校内邮箱、密码 8—32 位且字母+数字。
- * 服务端返回 30301 时按 field 标红到具体输入框，其余错误显示在表单顶部提示条。
+ * 规则与服务端一致：学号位数不限（1—20 位字符）、邮箱格式合法（不限校内域名）、密码 8—32 位且字母+数字。
+ * 注册各字段在失焦时即做单字段校验；服务端返回 30301 时按 field 标红到具体输入框，
+ * 无对应字段的整体错误走 ElMessage 提示，不再渲染表单顶部总提示条。
  */
 
 const router = useRouter()
@@ -22,7 +23,6 @@ type Mode = 'login' | 'register' | 'verify' | 'forgot' | 'appeal'
 
 const mode = ref<Mode>('login')
 const submitting = ref(false)
-const formError = ref('')
 const fieldErrors = reactive<Record<string, string>>({})
 
 const loginForm = reactive({ account: '', password: '' })
@@ -31,10 +31,69 @@ const registerForm = reactive({
   account: '',
   email: '',
   nickname: '',
+  school: '',
   dept: '',
   password: '',
   confirm: '',
 })
+
+const STUDENT_NO_RE = /^[\w-]{1,20}$/
+const EMAIL_RE = /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/
+
+function strongPassword(p: string): boolean {
+  return p.length >= 8 && p.length <= 32 && /[A-Za-z]/.test(p) && /\d/.test(p)
+}
+
+/** 注册单字段校验：返回空串表示通过，否则返回框内红字。 */
+function registerFieldError(field: string): string {
+  const f = registerForm
+  switch (field) {
+    case 'account':
+      if (!f.account.trim()) return '请输入学号'
+      if (!STUDENT_NO_RE.test(f.account.trim())) return '学号格式不正确（1—20 位数字、字母或连字符）'
+      return ''
+    case 'email':
+      if (!f.email.trim()) return '请输入邮箱'
+      if (!EMAIL_RE.test(f.email.trim())) return '邮箱格式不正确'
+      return ''
+    case 'nickname': {
+      const nickname = f.nickname.trim()
+      if (!nickname) return '请输入昵称'
+      if (nickname.length < 2 || nickname.length > 16) return '昵称长度需在 2—16 字之间'
+      return ''
+    }
+    case 'school':
+      if (!f.school.trim()) return '请输入学校'
+      return ''
+    case 'dept':
+      if (!f.dept.trim()) return '请输入学院'
+      return ''
+    case 'password':
+      if (!f.password) return '请输入密码'
+      if (!strongPassword(f.password)) return '密码至少 8 位，且同时包含字母与数字'
+      return ''
+    case 'confirm':
+      if (!f.confirm) return '请再次输入密码'
+      if (f.confirm !== f.password) return '两次输入的密码不一致'
+      return ''
+    default:
+      return ''
+  }
+}
+
+/** 失焦即校验当前字段；密码改动后顺带复核确认密码。 */
+function validateRegisterField(field: string): void {
+  const err = registerFieldError(field)
+  if (err) fieldErrors[field] = err
+  else delete fieldErrors[field]
+  if (field === 'password' && registerForm.confirm) validateRegisterField('confirm')
+}
+
+/** 提交前整体校验，任一字段有错则标红并拦截。 */
+function validateRegisterAll(): boolean {
+  ;(['account', 'email', 'nickname', 'school', 'dept', 'password', 'confirm'] as const).forEach(validateRegisterField)
+  return Object.keys(fieldErrors).length === 0
+}
 
 const verifyState = reactive({ email: '', code: '', devCode: '', countdown: 0 })
 let timer: number | undefined
@@ -56,25 +115,26 @@ let forgotTimer: number | undefined
 const appealState = reactive({ userNo: '', reason: '', contact: '', message: '', done: false })
 
 function resetErrors(): void {
-  formError.value = ''
   Object.keys(fieldErrors).forEach((key) => delete fieldErrors[key])
 }
 
 function applyError(error: unknown): void {
   if (error instanceof BizError) {
-    formError.value = error.message
     error.fieldErrors.forEach((item) => {
       fieldErrors[item.field] = item.reason
     })
+    if (error.fieldErrors.length === 0) {
+      ElMessage.error(error.message || '请求失败，请确认后端已启动')
+    }
     return
   }
-  formError.value = '请求失败，请确认后端已启动'
+  ElMessage.error('请求失败，请确认后端已启动')
 }
 
 async function submitLogin(): Promise<void> {
   resetErrors()
   if (!loginForm.account.trim() || !loginForm.password) {
-    formError.value = '请输入学号与密码'
+    ElMessage.warning('请输入学号与密码')
     return
   }
   submitting.value = true
@@ -92,8 +152,7 @@ async function submitLogin(): Promise<void> {
 
 async function submitRegister(): Promise<void> {
   resetErrors()
-  if (registerForm.password !== registerForm.confirm) {
-    fieldErrors.confirm = '两次输入的密码不一致'
+  if (!validateRegisterAll()) {
     return
   }
   submitting.value = true
@@ -102,14 +161,15 @@ async function submitRegister(): Promise<void> {
       account: registerForm.account.trim(),
       email: registerForm.email.trim(),
       nickname: registerForm.nickname.trim(),
-      dept: registerForm.dept.trim() || undefined,
+      school: registerForm.school.trim(),
+      dept: registerForm.dept.trim(),
       password: registerForm.password,
     })
     verifyState.email = result.email
     verifyState.devCode = result.devCode ?? ''
     mode.value = 'verify'
     startCountdown(result.codeTtlSeconds ?? 300)
-    ElMessage.success('注册已提交，请完成邮箱验证码校验')
+    ElMessage.success(result.devCode ? '注册已提交，当前为演示模式，验证码未发送邮件' : '注册已提交，验证码已发送至邮箱')
   } catch (error) {
     applyError(error)
   } finally {
@@ -120,7 +180,7 @@ async function submitRegister(): Promise<void> {
 async function submitVerify(): Promise<void> {
   resetErrors()
   if (!verifyState.code.trim()) {
-    formError.value = '请输入验证码'
+    ElMessage.warning('请输入验证码')
     return
   }
   submitting.value = true
@@ -154,7 +214,7 @@ function startCountdown(seconds: number): void {
 async function sendResetCode(): Promise<void> {
   resetErrors()
   if (!forgotState.account.trim()) {
-    fieldErrors.account = '请输入学号或校园邮箱'
+    fieldErrors.account = '请输入学号或邮箱'
     return
   }
   submitting.value = true
@@ -169,7 +229,11 @@ async function sendResetCode(): Promise<void> {
       forgotState.countdown -= 1
       if (forgotState.countdown <= 0) window.clearInterval(forgotTimer)
     }, 1000)
-    ElMessage.success(`验证码已发送至 ${result.emailMasked}`)
+    if (result.devCode) {
+      ElMessage.info('当前为演示模式，验证码未发送邮件，请使用页面下方验证码')
+    } else {
+      ElMessage.success(`验证码已发送至 ${result.emailMasked}`)
+    }
   } catch (error) {
     applyError(error)
   } finally {
@@ -211,7 +275,7 @@ async function submitResetPassword(): Promise<void> {
 async function submitAppeal(): Promise<void> {
   resetErrors()
   if (!appealState.userNo.trim() || appealState.reason.trim().length < 5) {
-    formError.value = '请填写学号与至少 5 个字的申诉理由'
+    ElMessage.warning('请填写学号与至少 5 个字的申诉理由')
     return
   }
   submitting.value = true
@@ -263,20 +327,19 @@ function useDemo(account: string, password: string): void {
           <button type="button" :class="{ on: mode === 'register' || mode === 'verify' }" @click="switchMode('register')">注册</button>
         </div>
 
-        <div v-if="formError" class="notice" style="border-left-color: var(--danger); color: var(--danger); margin-bottom: 14px">
-          {{ formError }}
-        </div>
-
         <!-- 登录 -->
-        <form v-if="mode === 'login'" @submit.prevent="submitLogin">
+        <form v-if="mode === 'login'" autocomplete="off" @submit.prevent="submitLogin">
+          <!-- 兜底占位字段：移出视口且只读，阻止浏览器把下方输入框识别为账号/密码配对而自动填充 -->
+          <input type="text" class="fake-credential" tabindex="-1" aria-hidden="true" readonly />
+          <input type="password" class="fake-credential" tabindex="-1" aria-hidden="true" readonly />
           <div class="field">
-            <label>学号 / 校园邮箱</label>
+            <label>学号 / 邮箱</label>
             <input
               v-model="loginForm.account"
               class="input"
               :class="{ invalid: !!fieldErrors.account }"
               placeholder="例如 2023019001"
-              autocomplete="username"
+              autocomplete="off"
             />
             <div v-if="fieldErrors.account" class="field-error">{{ fieldErrors.account }}</div>
           </div>
@@ -288,7 +351,7 @@ function useDemo(account: string, password: string): void {
               :class="{ invalid: !!fieldErrors.password }"
               type="password"
               placeholder="请输入密码"
-              autocomplete="current-password"
+              autocomplete="new-password"
             />
             <div v-if="fieldErrors.password" class="field-error">{{ fieldErrors.password }}</div>
           </div>
@@ -303,36 +366,96 @@ function useDemo(account: string, password: string): void {
         </form>
 
         <!-- 注册：两列排布，与登录态同一册高 -->
-        <form v-else-if="mode === 'register'" @submit.prevent="submitRegister">
+        <form v-else-if="mode === 'register'" autocomplete="off" @submit.prevent="submitRegister">
+          <!-- 兜底占位字段：阻止浏览器把注册框识别为账号/密码配对而自动填充 -->
+          <input type="text" class="fake-credential" tabindex="-1" aria-hidden="true" readonly />
+          <input type="password" class="fake-credential" tabindex="-1" aria-hidden="true" readonly />
           <div class="field-row">
             <div class="field">
               <label>学号</label>
-              <input v-model="registerForm.account" class="input" :class="{ invalid: !!fieldErrors.account }" placeholder="10 位学号" />
+              <input
+                v-model="registerForm.account"
+                class="input"
+                :class="{ invalid: !!fieldErrors.account }"
+                placeholder="请输入学号"
+                autocomplete="off"
+                @blur="validateRegisterField('account')"
+              />
               <div v-if="fieldErrors.account" class="field-error">{{ fieldErrors.account }}</div>
             </div>
             <div class="field">
               <label>昵称</label>
-              <input v-model="registerForm.nickname" class="input" :class="{ invalid: !!fieldErrors.nickname }" placeholder="2—16 字" />
+              <input
+                v-model="registerForm.nickname"
+                class="input"
+                :class="{ invalid: !!fieldErrors.nickname }"
+                placeholder="2—16 字"
+                autocomplete="off"
+                @blur="validateRegisterField('nickname')"
+              />
               <div v-if="fieldErrors.nickname" class="field-error">{{ fieldErrors.nickname }}</div>
             </div>
+            <div class="field">
+              <label>学校</label>
+              <input
+                v-model="registerForm.school"
+                class="input"
+                :class="{ invalid: !!fieldErrors.school }"
+                placeholder="例如 江苏大学"
+                autocomplete="off"
+                @blur="validateRegisterField('school')"
+              />
+              <div v-if="fieldErrors.school" class="field-error">{{ fieldErrors.school }}</div>
+            </div>
+            <div class="field">
+              <label>学院</label>
+              <input
+                v-model="registerForm.dept"
+                class="input"
+                :class="{ invalid: !!fieldErrors.dept }"
+                placeholder="例如 计算机学院"
+                autocomplete="off"
+                @blur="validateRegisterField('dept')"
+              />
+              <div v-if="fieldErrors.dept" class="field-error">{{ fieldErrors.dept }}</div>
+            </div>
             <div class="field span2">
-              <label>校园邮箱</label>
-              <input v-model="registerForm.email" class="input" :class="{ invalid: !!fieldErrors.email }" placeholder="2023019001@stu.just.edu.cn" />
+              <label>邮箱</label>
+              <input
+                v-model="registerForm.email"
+                class="input"
+                :class="{ invalid: !!fieldErrors.email }"
+                placeholder="name@example.com"
+                autocomplete="off"
+                @blur="validateRegisterField('email')"
+              />
               <div v-if="fieldErrors.email" class="field-error">{{ fieldErrors.email }}</div>
             </div>
             <div class="field">
               <label>密码</label>
-              <input v-model="registerForm.password" class="input" :class="{ invalid: !!fieldErrors.password }" type="password" placeholder="8—32 位，字母+数字" />
+              <input
+                v-model="registerForm.password"
+                class="input"
+                :class="{ invalid: !!fieldErrors.password }"
+                type="password"
+                placeholder="8—32 位，字母+数字"
+                autocomplete="new-password"
+                @blur="validateRegisterField('password')"
+              />
               <div v-if="fieldErrors.password" class="field-error">{{ fieldErrors.password }}</div>
             </div>
             <div class="field">
               <label>确认密码</label>
-              <input v-model="registerForm.confirm" class="input" :class="{ invalid: !!fieldErrors.confirm }" type="password" placeholder="再输入一次" />
+              <input
+                v-model="registerForm.confirm"
+                class="input"
+                :class="{ invalid: !!fieldErrors.confirm }"
+                type="password"
+                placeholder="再输入一次"
+                autocomplete="new-password"
+                @blur="validateRegisterField('confirm')"
+              />
               <div v-if="fieldErrors.confirm" class="field-error">{{ fieldErrors.confirm }}</div>
-            </div>
-            <div class="field span2">
-              <label>院系</label>
-              <input v-model="registerForm.dept" class="input" placeholder="可选，例如计算机学院" />
             </div>
           </div>
           <button class="btn login-submit" type="submit" :disabled="submitting">
@@ -341,16 +464,17 @@ function useDemo(account: string, password: string): void {
         </form>
 
         <!-- 验证码 -->
-        <form v-else-if="mode === 'verify'" @submit.prevent="submitVerify">
+        <form v-else-if="mode === 'verify'" autocomplete="off" @submit.prevent="submitVerify">
           <div class="state-line">
-            已发送至 <b>{{ verifyState.email }}</b> · 剩余 {{ verifyState.countdown }}s
+            <template v-if="verifyState.devCode">演示环境验证码已生成，未发送邮件 · 剩余 {{ verifyState.countdown }}s</template>
+            <template v-else>验证码已发送至 <b>{{ verifyState.email }}</b> · 剩余 {{ verifyState.countdown }}s</template>
           </div>
           <div v-if="verifyState.devCode" class="code-line">
-            验证码 <b>{{ verifyState.devCode }}</b>
+            演示环境验证码（未发送邮件） <b>{{ verifyState.devCode }}</b>
           </div>
           <div class="field" style="margin-top: 16px">
             <label>6 位验证码</label>
-            <input v-model="verifyState.code" class="input" maxlength="6" placeholder="请输入验证码" />
+            <input v-model="verifyState.code" class="input" maxlength="6" placeholder="请输入验证码" autocomplete="one-time-code" />
           </div>
           <div class="login-actions">
             <button class="btn" type="submit" :disabled="submitting">
@@ -361,30 +485,37 @@ function useDemo(account: string, password: string): void {
         </form>
 
         <!-- 找回密码 -->
-        <form v-else-if="mode === 'forgot'" @submit.prevent="forgotState.sent ? submitResetPassword() : sendResetCode()">
+        <form v-else-if="mode === 'forgot'" autocomplete="off" @submit.prevent="forgotState.sent ? submitResetPassword() : sendResetCode()">
+          <!-- 兜底占位字段：阻止浏览器凭据自动填充 -->
+          <input type="text" class="fake-credential" tabindex="-1" aria-hidden="true" readonly />
+          <input type="password" class="fake-credential" tabindex="-1" aria-hidden="true" readonly />
           <div class="field">
-            <label>学号 / 校园邮箱</label>
+            <label>学号 / 邮箱</label>
             <input
               v-model="forgotState.account"
               class="input"
               :class="{ invalid: !!fieldErrors.account }"
               :disabled="forgotState.sent"
               placeholder="例如 2023019001"
+              autocomplete="off"
             />
             <div v-if="fieldErrors.account" class="field-error">{{ fieldErrors.account }}</div>
           </div>
 
           <template v-if="forgotState.sent">
             <div class="code-line" style="margin-bottom: 12px">
-              已发送至 <b>{{ forgotState.emailMasked }}</b> · 剩余 {{ forgotState.countdown }}s
               <template v-if="forgotState.devCode">
-                <br />验证码 <b>{{ forgotState.devCode }}</b>
+                演示环境验证码已生成，未发送邮件 · 剩余 {{ forgotState.countdown }}s
+                <br />演示环境验证码 <b>{{ forgotState.devCode }}</b>
+              </template>
+              <template v-else>
+                验证码已发送至 <b>{{ forgotState.emailMasked }}</b> · 剩余 {{ forgotState.countdown }}s
               </template>
             </div>
             <div class="field-row">
               <div class="field">
                 <label>验证码</label>
-                <input v-model="forgotState.code" class="input" maxlength="6" placeholder="6 位" />
+                <input v-model="forgotState.code" class="input" maxlength="6" placeholder="6 位" autocomplete="one-time-code" />
               </div>
               <div class="field">
                 <label>新密码</label>
@@ -394,6 +525,7 @@ function useDemo(account: string, password: string): void {
                   :class="{ invalid: !!fieldErrors.newPassword }"
                   type="password"
                   placeholder="8—32 位，字母+数字"
+                  autocomplete="new-password"
                 />
                 <div v-if="fieldErrors.newPassword" class="field-error">{{ fieldErrors.newPassword }}</div>
               </div>
@@ -405,6 +537,7 @@ function useDemo(account: string, password: string): void {
                   :class="{ invalid: !!fieldErrors.confirm }"
                   type="password"
                   placeholder="再输入一次"
+                  autocomplete="new-password"
                 />
                 <div v-if="fieldErrors.confirm" class="field-error">{{ fieldErrors.confirm }}</div>
               </div>
@@ -425,7 +558,7 @@ function useDemo(account: string, password: string): void {
         </form>
 
         <!-- 账号禁用申诉 -->
-        <form v-else @submit.prevent="submitAppeal">
+        <form v-else autocomplete="off" @submit.prevent="submitAppeal">
           <template v-if="appealState.done">
             <div class="notice" style="margin-bottom: 16px">{{ appealState.message }}</div>
             <button class="btn" style="width: 100%" type="button" @click="switchMode('login')">返回登录</button>
@@ -433,7 +566,7 @@ function useDemo(account: string, password: string): void {
           <template v-else>
             <div class="field">
               <label>学号 / 工号</label>
-              <input v-model="appealState.userNo" class="input" placeholder="例如 2023010105" />
+              <input v-model="appealState.userNo" class="input" placeholder="例如 2023010105" autocomplete="off" />
             </div>
             <div class="field">
               <label>申诉理由（5—500 字）</label>
@@ -442,11 +575,12 @@ function useDemo(account: string, password: string): void {
                 class="input"
                 rows="4"
                 style="resize: vertical"
+                autocomplete="off"
               />
             </div>
             <div class="field">
               <label>联系方式（可选）</label>
-              <input v-model="appealState.contact" class="input" placeholder="手机号或邮箱" />
+              <input v-model="appealState.contact" class="input" placeholder="手机号或邮箱" autocomplete="off" />
             </div>
             <div class="login-actions">
               <button class="btn" type="submit" :disabled="submitting">
@@ -474,3 +608,20 @@ function useDemo(account: string, password: string): void {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* 兜底占位字段：移出视口、不可见、不可交互，仅供干扰浏览器的凭证配对识别 */
+.fake-credential {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+</style>
