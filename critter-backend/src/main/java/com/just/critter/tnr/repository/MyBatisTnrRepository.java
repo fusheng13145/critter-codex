@@ -95,6 +95,10 @@ public class MyBatisTnrRepository implements TnrRepository {
         entity.setOccurredAt(node.occurredAt());
         entity.setFileIds(writeJson(node.fileIds()));
         entity.setNote(node.note());
+        entity.setProcedure(node.procedure());
+        entity.setHospital(node.hospital());
+        entity.setEarTag(node.earTag());
+        entity.setObservationUntil(node.observationUntil());
         entity.setCreatedAt(node.createdAt());
         entity.setUpdatedAt(node.createdAt());
         entity.setCreatedBy(node.createdBy());
@@ -133,7 +137,8 @@ public class MyBatisTnrRepository implements TnrRepository {
 
     private TnrNodeRecord toNodeRecord(TnrNodeRow row) {
         return new TnrNodeRecord(stage(row.getStage()), row.getHandlerId(), row.getHandlerName(),
-                row.getOccurredAt(), row.getNote(), readFileIds(row.getFileIds()));
+                row.getOccurredAt(), row.getNote(), readFileIds(row.getFileIds()),
+                row.getProcedure(), row.getHospital(), row.getEarTag(), row.getObservationUntil());
     }
 
     private TnrStage stage(String value) {

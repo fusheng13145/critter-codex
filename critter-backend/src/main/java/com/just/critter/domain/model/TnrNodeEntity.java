@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -22,6 +23,10 @@ public class TnrNodeEntity {
     private LocalDateTime occurredAt;
     private String fileIds;
     private String note;
+    private String procedure;
+    private String hospital;
+    private String earTag;
+    private LocalDate observationUntil;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private Long createdBy;

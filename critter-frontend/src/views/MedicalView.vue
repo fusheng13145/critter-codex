@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import * as medicalApi from '@/api/medical'
 import { BizError } from '@/api/http'
 import PageHero from '@/components/PageHero.vue'
+import SectionTabs from '@/components/SectionTabs.vue'
+import { MEDICAL_TABS } from '@/constants/navigation'
 import { useAuthStore } from '@/stores/auth'
 import type { ClinicView, VisitDetail } from '@/api/types'
 import { dateTime, money } from '@/utils/format'
@@ -12,7 +13,6 @@ import { dateTime, money } from '@/utils/format'
 /** P09 医疗协作：合作医院与示例报价、管理员登记就诊、按就诊编号查询详情。 */
 
 const auth = useAuthStore()
-const router = useRouter()
 
 const clinics = ref<ClinicView[]>([])
 const loadingClinics = ref(false)
@@ -252,14 +252,13 @@ onMounted(loadClinics)
 
 <template>
   <div>
-    <PageHero
-      title="医疗协作"
-    >
+    <PageHero title="医疗协作">
       <template #actions>
-        <el-button @click="router.push('/tnr')">TNR 看板</el-button>
-        <el-button v-if="auth.isAdmin" type="primary" @click="openRegister">登记就诊</el-button>
+        <button v-if="auth.isAnimalAdmin" class="btn" type="button" @click="openRegister">登记就诊</button>
       </template>
     </PageHero>
+
+    <SectionTabs :items="MEDICAL_TABS" />
 
     <div class="card lookup-card">
       <div class="section-head">
@@ -285,7 +284,7 @@ onMounted(loadClinics)
           <h2 class="section-title">合作医院</h2>
         </div>
         <div class="section-actions">
-          <el-button v-if="auth.isAdmin" type="primary" plain @click="openCreateClinic">新增医院</el-button>
+          <el-button v-if="auth.isAnimalAdmin" type="primary" plain @click="openCreateClinic">新增医院</el-button>
           <el-button text :loading="loadingClinics" @click="loadClinics">刷新</el-button>
         </div>
       </div>
@@ -447,7 +446,7 @@ onMounted(loadClinics)
           <div class="detail-animal">
             {{ detail.animalName || '未命名' }} · {{ detail.animalCode }}
           </div>
-          <div v-if="auth.isAdmin" class="detail-actions">
+          <div v-if="auth.isAnimalAdmin" class="detail-actions">
             <el-button type="primary" plain size="small" @click="openEditVisit">纠错记录</el-button>
           </div>
         </div>

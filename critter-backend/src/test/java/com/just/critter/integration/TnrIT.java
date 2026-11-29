@@ -59,19 +59,24 @@ class TnrIT extends MySqlIntegrationTestSupport {
                 .isEqualTo(1);
 
         assertThatThrownBy(() -> tnrService.advance(created.tnrNo(), new TnrNodeCommand(
-                "SURGERY", 1L, base.plusHours(2), "跳节点", List.of("F1")), 9001L))
+                "SURGERY", 1L, base.plusHours(2), "跳节点", List.of("F1"),
+                null, null, null, null), 9001L))
                 .isInstanceOfSatisfying(BusinessException.class,
                         ex -> assertThat(ex.getCode()).isEqualTo(30402));
 
         tnrService.advance(created.tnrNo(), new TnrNodeCommand(
-                "TRANSPORT", 1L, base.plusHours(1), "送往合作医院", List.of()), 9001L);
+                "TRANSPORT", 1L, base.plusHours(1), "送往合作医院", List.of(),
+                null, null, null, null), 9001L);
         tnrService.advance(created.tnrNo(), new TnrNodeCommand(
                 "SURGERY", 1L, base.plusHours(2), "完成绝育手术",
-                List.of("F20261121002")), 9001L);
+                List.of("F20261121002"), "公猫去势", "校园合作医院", "L-2026-01",
+                base.plusDays(7).toLocalDate()), 9001L);
         tnrService.advance(created.tnrNo(), new TnrNodeCommand(
-                "RELEASE", 1L, base.plusHours(3), "送回校园", List.of()), 9001L);
+                "RELEASE", 1L, base.plusHours(3), "送回校园", List.of(),
+                null, null, null, null), 9001L);
         TnrTaskView completed = tnrService.advance(created.tnrNo(), new TnrNodeCommand(
-                "OBSERVE", 1L, base.plusHours(4), "观察期结束", List.of()), 9001L);
+                "OBSERVE", 1L, base.plusHours(4), "观察期结束", List.of(),
+                null, null, null, null), 9001L);
 
         assertThat(completed.stage()).isEqualTo(TnrStage.OBSERVE);
         assertThat(completed.nodes()).extracting(node -> node.stage())
