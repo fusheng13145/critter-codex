@@ -1,5 +1,6 @@
 package com.just.critter.service.archive;
 
+import com.just.critter.adopt.benefit.AnimalDeathService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.just.critter.domain.enums.AnimalEvent;
 import com.just.critter.domain.enums.AnimalStatus;
@@ -16,7 +17,6 @@ import com.just.critter.mapper.AnimalMapper;
 import com.just.critter.mapper.AnimalStatusLogMapper;
 import com.just.critter.mapper.HealthRecordMapper;
 import com.just.critter.interaction.repository.InteractionRepository;
-import com.just.critter.adopt.repository.AdoptionRepository;
 import com.just.critter.message.repository.MessageRepository;
 import com.just.critter.message.service.MessageWrite;
 import com.just.critter.support.exception.BusinessException;
@@ -41,19 +41,20 @@ public class AnimalStatusService {
     private final AnimalMapper animals;
     private final AnimalStatusLogMapper statusLogs;
     private final HealthRecordMapper healthRecords;
+    private final AnimalDeathService animalDeaths;
     private final InteractionRepository follows;
-    private final AdoptionRepository adoptions;
     private final MessageRepository messages;
     private final Clock clock;
 
     public AnimalStatusService(AnimalMapper animals, AnimalStatusLogMapper statusLogs,
-                               HealthRecordMapper healthRecords, InteractionRepository follows,
-                               AdoptionRepository adoptions, MessageRepository messages, Clock clock) {
+                               HealthRecordMapper healthRecords, AnimalDeathService animalDeaths,
+                               InteractionRepository follows, MessageRepository messages,
+                               Clock clock) {
         this.animals = animals;
         this.statusLogs = statusLogs;
         this.healthRecords = healthRecords;
+        this.animalDeaths = animalDeaths;
         this.follows = follows;
-        this.adoptions = adoptions;
         this.messages = messages;
         this.clock = clock;
     }
@@ -100,8 +101,10 @@ public class AnimalStatusService {
         log.setCreatedBy(operatorId);
         statusLogs.insert(log);
 
+        if (next == AnimalStatus.DECEASED) {
+            animalDeaths.onDeath(animal.getId(), animal.getCode(), operatorId, now);
+        }
         notifyFollowers(animal, next, now);
-        notifyOwnerOnDecease(animal, next, now);
 
         return new AnimalStatusResult(animal.getCode(), next,
                 StateMachines.animal().allowedTargets(next), toOffset(now));
@@ -116,25 +119,6 @@ public class AnimalStatusService {
         String title = "动物 " + animal.getCode() + " 状态更新：" + next.label();
         for (Long receiverId : followerIds) {
             messages.insert(new MessageWrite(receiverId, "FOLLOW_UPDATE", title,
-                    "ANIMAL", animal.getCode(), null, now));
-        }
-    }
-
-    /** 动物离世时通知生效认养人（ANIMAL_DECEASED）；旁路通知，不阻断主事务。 */
-    private void notifyOwnerOnDecease(Animal animal, AnimalStatus next, LocalDateTime now) {
-        if (next != AnimalStatus.DECEASED) {
-            return;
-        }
-        List<Long> ownerIds = adoptions.findActiveOwnerUserIds(animal.getId());
-        if (ownerIds.isEmpty()) {
-            return;
-        }
-        String title = "通知：" + animal.getCode() + "（" + animal.getName() + "）已离世";
-        if (title.length() > 128) {
-            title = title.substring(0, 127) + "…";
-        }
-        for (Long receiverId : ownerIds) {
-            messages.insert(new MessageWrite(receiverId, "ANIMAL_DECEASED", title,
                     "ANIMAL", animal.getCode(), null, now));
         }
     }

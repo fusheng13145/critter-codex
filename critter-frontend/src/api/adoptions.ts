@@ -87,12 +87,12 @@ export function fetchAdoptionCertificate(no: string): Promise<AdoptionCertificat
 
 /** 探视预约列表（本人或管理员可见，GET /adoptions/{no}/visits）。 */
 export function fetchVisits(no: string): Promise<AdoptionVisitView[]> {
-  return get<AdoptionVisitView[]>(`/adoptions/${no}/visits`)
+  return get<AdoptionVisitView[]>(`/adoptions/${no}/visit-requests`)
 }
 
 /** 生效认养人提交探视预约。 */
 export function createVisit(no: string, payload: AdoptionVisitPayload): Promise<AdoptionVisitView> {
-  return post<AdoptionVisitView>(`/adoptions/${no}/visits`, payload)
+  return post<AdoptionVisitView>(`/adoptions/${no}/visit-requests`, payload)
 }
 
 /** 管理员审批探视预约。 */
@@ -101,5 +101,5 @@ export function decideVisit(
   visitId: number,
   payload: AdoptionVisitDecisionPayload,
 ): Promise<void> {
-  return put<void>(`/adoptions/${no}/visits/${visitId}/decision`, payload)
+  return put<void>(`/adoptions/${no}/visit-requests/${visitId}/decision`, payload)
 }

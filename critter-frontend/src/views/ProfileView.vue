@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import * as userApi from '@/api/user'
 import * as fundApi from '@/api/fund'
 import * as interactionApi from '@/api/interactions'
@@ -267,6 +267,19 @@ async function submitAppeal(): Promise<void> {
   }
 }
 
+async function confirmLogout(): Promise<void> {
+  try {
+    await ElMessageBox.confirm('确定退出登录吗？', '退出', {
+      confirmButtonText: '退出',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
+  await auth.logout()
+  router.replace({ name: 'login' })
+}
+
 onMounted(async () => {
   await load()
   await Promise.all([loadDonations(), loadFollows()])
@@ -275,7 +288,11 @@ onMounted(async () => {
 
 <template>
   <div>
-    <PageHero title="个人中心" />
+    <PageHero title="个人中心">
+      <template #actions>
+        <button class="btn ghost" type="button" @click="confirmLogout">退出登录</button>
+      </template>
+    </PageHero>
 
     <div v-if="errorText" class="notice" style="margin-bottom: 16px">{{ errorText }}</div>
 

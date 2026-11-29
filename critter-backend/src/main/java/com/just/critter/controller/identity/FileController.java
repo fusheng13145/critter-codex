@@ -2,6 +2,7 @@ package com.just.critter.controller.identity;
 
 import com.just.critter.controller.dto.FileDtos;
 import com.just.critter.service.support.FileService;
+import com.just.critter.support.api.PageQuery;
 import com.just.critter.support.api.Result;
 import com.just.critter.support.security.AuthInterceptor;
 import com.just.critter.support.security.RequireRoles;
@@ -50,25 +51,36 @@ public class FileController {
         return Result.ok(fileService.upload(file, bizType));
     }
 
+    /** 附件审核工作台列表：审核动作（PUT /{fileId}/audit）的前端入口依赖它。 */
+    @GetMapping
+    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    public Result<FileDtos.FilePage> list(
+            @RequestParam(required = false) String auditStatus,
+            @RequestParam(required = false) String bizType,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return Result.ok(fileService.list(auditStatus, bizType, new PageQuery(page, size)));
+    }
+
     @GetMapping("/{fileId}")
     public Result<FileDtos.FileMeta> meta(@PathVariable String fileId) {
         return Result.ok(fileService.meta(fileId));
     }
 
-    @PutMapping("/{fileId}/audit")
-    @RequireRoles({"ANIMAL_ADMIN"})
-    public Result<FileDtos.FileMeta> audit(@PathVariable String fileId,
-                                           @RequestParam(defaultValue = "PASS") String decision) {
-        return Result.ok(fileService.audit(fileId, decision));
-    }
-
-    /** 素材审核队列：动物管理员查看待审/已审附件。 */
+    /** 素材审核队列（兼容档案域素材审核页）：返回完整列表，不分页。 */
     @GetMapping("/audit-queue")
-    @RequireRoles({"ANIMAL_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
     public Result<List<FileDtos.FileMeta>> auditQueue(
             @RequestParam(required = false) String auditStatus,
             @RequestParam(required = false) String bizType) {
         return Result.ok(fileService.listQueue(auditStatus, bizType));
+    }
+
+    @PutMapping("/{fileId}/audit")
+    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    public Result<FileDtos.FileMeta> audit(@PathVariable String fileId,
+                                           @RequestParam(defaultValue = "PASS") String decision) {
+        return Result.ok(fileService.audit(fileId, decision));
     }
 
     /** 免登录白名单里的唯一入口：公开照片（已审核的 ANIMAL_PUBLIC）可匿名取，其余需登录。 */

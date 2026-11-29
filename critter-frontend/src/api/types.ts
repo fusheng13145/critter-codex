@@ -465,6 +465,9 @@ export type MessageType =
   | 'HEALTH_REMINDER'
   | 'FOLLOW_UPDATE'
   | 'ANIMAL_DECEASED'
+  | 'ANIMAL_DEATH'
+  | 'CARE_REMINDER'
+  | 'VOLUNTEER_SUSPEND'
 
 export interface MessageItem {
   id: number

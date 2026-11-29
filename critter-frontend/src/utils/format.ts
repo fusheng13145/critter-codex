@@ -107,6 +107,9 @@ export const MESSAGE_TYPE_LABELS: Record<string, string> = {
   HEALTH_REMINDER: '健康提醒',
   FOLLOW_UPDATE: '关注更新',
   ANIMAL_DECEASED: '动物离世',
+  ANIMAL_DEATH: '动物离世',
+  CARE_REMINDER: '计划提醒',
+  VOLUNTEER_SUSPEND: '志愿暂停',
 }
 
 /** 离校领养申请状态（FR-C-07）。 */

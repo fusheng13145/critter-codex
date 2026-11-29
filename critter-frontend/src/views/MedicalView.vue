@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import * as medicalApi from '@/api/medical'
 import { BizError } from '@/api/http'
@@ -13,6 +14,7 @@ import { dateTime, money } from '@/utils/format'
 /** P09 医疗协作：合作医院与示例报价、管理员登记就诊、按就诊编号查询详情。 */
 
 const auth = useAuthStore()
+const router = useRouter()
 
 const clinics = ref<ClinicView[]>([])
 const loadingClinics = ref(false)
@@ -254,6 +256,8 @@ onMounted(loadClinics)
   <div>
     <PageHero title="医疗协作">
       <template #actions>
+        <button class="btn ghost" type="button" @click="router.push('/tnr')">TNR 看板</button>
+        <button class="btn ghost" type="button" @click="router.push('/medical/plans')">疫苗与用药计划</button>
         <button v-if="auth.isAnimalAdmin" class="btn" type="button" @click="openRegister">登记就诊</button>
       </template>
     </PageHero>

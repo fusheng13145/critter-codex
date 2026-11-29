@@ -164,6 +164,14 @@ onMounted(load)
     <PageHero :title="`认养详情 ${no}`">
       <template #actions>
         <button
+          v-if="detail && detail.status === 'ACTIVE' && isOwner"
+          class="btn ghost"
+          type="button"
+          @click="router.push(`/adopt/${no}/benefits`)"
+        >
+          专属动态与探视
+        </button>
+        <button
           v-if="detail && (detail.status === 'ACTIVE' || detail.status === 'TERMINATED')"
           class="btn"
           type="button"

@@ -23,14 +23,20 @@ const statusFilter = ref('')
 const roleFilter = ref('')
 const appealStatus = ref('')
 const errorText = ref('')
-/** 待审申请勾选的临时授权（24 小时后自动失效），key 为申请 id。 */
-const temporaryMap = reactive<Record<number, boolean>>({})
 
 const statusDialog = reactive({
   visible: false,
   userId: 0,
   target: 'DISABLED',
   nickname: '',
+  reason: '',
+})
+
+/** 审批弹窗：通过时可选择临时授权（FR-SYS-03），到期由后端定时回收为 EXPIRED */
+const reviewDialog = reactive({
+  visible: false,
+  application: null as ApplicationItem | null,
+  expireHours: 0,
   reason: '',
 })
 
@@ -136,41 +142,60 @@ async function submitStatus(): Promise<void> {
   }
 }
 
-async function review(item: ApplicationItem, decision: 'APPROVE' | 'REJECT'): Promise<void> {
-  let reason = ''
-  if (decision === 'REJECT') {
-    try {
-      const result = await ElMessageBox.prompt('请填写驳回理由（不少于 5 字）', '驳回身份申请', {
-        confirmButtonText: '驳回',
-        cancelButtonText: '取消',
-        inputPlaceholder: '例如：可参与时段与任务安排不匹配',
-      })
-      reason = result.value ?? ''
-    } catch {
-      return
-    }
-    if (reason.trim().length < 5) {
-      ElMessage.warning('驳回理由不少于 5 个字')
-      return
-    }
-  }
-  if (decision === 'APPROVE') {
-    try {
-      await ElMessageBox.confirm(
-        temporaryMap[item.id] === true
-          ? '通过后该身份立即生效，并在 24 小时后自动失效。确认通过？'
-          : '通过后该身份立即生效，申请人马上获得对应菜单与操作权限。确认通过？',
-        '通过身份申请',
-        { confirmButtonText: '确认通过', cancelButtonText: '取消', type: 'warning' },
-      )
-    } catch {
-      return
-    }
+function openReviewDialog(item: ApplicationItem): void {
+  reviewDialog.visible = true
+  reviewDialog.application = item
+  reviewDialog.expireHours = 0
+  reviewDialog.reason = ''
+}
+
+async function submitReview(): Promise<void> {
+  const item = reviewDialog.application
+  if (!item) return
+  if (reviewDialog.reason.trim().length > 0 && reviewDialog.reason.trim().length < 5) {
+    ElMessage.warning('审批意见不少于 5 个字，或留空')
+    return
   }
   try {
-    const temporary = decision === 'APPROVE' && temporaryMap[item.id] === true
-    await userApi.reviewApplication(item.id, decision, reason || undefined, temporary || undefined)
-    ElMessage.success(decision === 'APPROVE' ? (temporary ? '已通过，临时授权 24 小时后失效' : '已通过，该身份立即生效') : '已驳回')
+    await userApi.reviewApplication(
+      item.id,
+      'APPROVE',
+      reviewDialog.reason.trim() || undefined,
+      reviewDialog.expireHours > 0 ? reviewDialog.expireHours : undefined,
+    )
+    ElMessage.success(reviewDialog.expireHours > 0
+      ? `已通过，${reviewDialog.expireHours} 小时后自动回收`
+      : '已通过，该身份立即生效')
+    reviewDialog.visible = false
+    await Promise.all([loadApplications(), load()])
+  } catch (error) {
+    ElMessage.error(error instanceof BizError ? error.message : '审核失败')
+  }
+}
+
+async function review(item: ApplicationItem, decision: 'APPROVE' | 'REJECT'): Promise<void> {
+  if (decision === 'APPROVE') {
+    openReviewDialog(item)
+    return
+  }
+  let reason = ''
+  try {
+    const result = await ElMessageBox.prompt('请填写驳回理由（不少于 5 字）', '驳回身份申请', {
+      confirmButtonText: '驳回',
+      cancelButtonText: '取消',
+      inputPlaceholder: '例如：可参与时段与任务安排不匹配',
+    })
+    reason = result.value ?? ''
+  } catch {
+    return
+  }
+  if (reason.trim().length < 5) {
+    ElMessage.warning('驳回理由不少于 5 个字')
+    return
+  }
+  try {
+    await userApi.reviewApplication(item.id, decision, reason || undefined)
+    ElMessage.success('已驳回')
     await Promise.all([loadApplications(), load()])
   } catch (error) {
     ElMessage.error(error instanceof BizError ? error.message : '审核失败')
@@ -231,7 +256,7 @@ onMounted(() => {
       <el-table-column label="注册时间" width="160">
         <template #default="{ row }">{{ dateTime(row.createdAt) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="110" fixed="right">
+      <el-table-column label="操作" width="110">
         <template #default="{ row }">
           <button
             v-if="row.status !== 'DISABLED'"
@@ -266,12 +291,13 @@ onMounted(() => {
       <el-table-column label="提交时间" width="170">
         <template #default="{ row }">{{ dateTime(row.appliedAt) }}</template>
       </el-table-column>
-      <el-table-column label="临时授权" width="100">
+      <el-table-column label="到期时间" width="170">
         <template #default="{ row }">
-          <input v-model="temporaryMap[row.id]" type="checkbox" title="勾选后通过的身份 24 小时后自动失效" />
+          <span v-if="row.expireAt">{{ dateTime(row.expireAt) }}</span>
+          <span v-else class="muted">永久</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="160" fixed="right">
+      <el-table-column label="操作" width="160">
         <template #default="{ row }">
           <button class="btn sm" type="button" @click="review(row, 'APPROVE')">通过</button>
           <button class="btn sm ghost" type="button" style="margin-left: 6px" @click="review(row, 'REJECT')">驳回</button>
@@ -321,12 +347,36 @@ onMounted(() => {
     </el-table>
     <div v-if="!appeals.length" class="notice" style="margin-top: 12px">当前没有账号申诉。</div>
 
-    <el-dialog v-model="statusDialog.visible" :title="statusDialog.target === 'DISABLED' ? '禁用账号' : '启用账号'" width="460px">
+    <el-dialog v-model="reviewDialog.visible" title="通过身份申请" width="480px">
       <p class="muted" style="margin-top: 0">
-        {{ statusDialog.target === 'DISABLED' ? '禁用后立即失效' : '启用后恢复登录' }}
+        申请人：{{ reviewDialog.application?.roleLabel }}（申请单 #{{ reviewDialog.application?.id }}）。
+        临时授权到期后由系统自动回收为"已过期"，期间该身份正常生效。
       </p>
       <div class="field">
-        <label>{{ statusDialog.target === 'DISABLED' ? '禁用原因（不少于 5 字）' : '备注（可选）' }}</label>
+        <label>授权时长</label>
+        <select v-model.number="reviewDialog.expireHours" class="select">
+          <option :value="0">永久授予</option>
+          <option :value="24">临时授权 · 24 小时</option>
+          <option :value="168">临时授权 · 7 天</option>
+          <option :value="720">临时授权 · 30 天</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>审批意见（可选，不少于 5 字）</label>
+        <textarea v-model="reviewDialog.reason" class="textarea" placeholder="例如：材料齐全，同意加入周三投喂排班。" />
+      </div>
+      <template #footer>
+        <button class="btn ghost" type="button" @click="reviewDialog.visible = false">取消</button>
+        <button class="btn" type="button" style="margin-left: 8px" @click="submitReview">确认通过</button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="statusDialog.visible" :title="statusDialog.target === 'DISABLED' ? '禁用账号' : '启用账号'" width="460px">
+      <p class="muted" style="margin-top: 0">
+        {{ statusDialog.target === 'DISABLED' ? '禁用后该用户所有已签发令牌立即失效，登录返回 30104。' : '启用后用户可重新登录。' }}
+      </p>
+      <div class="field">
+        <label>{{ statusDialog.target === 'DISABLED' ? '禁用原因（不少于 5 字，写入操作日志）' : '备注（可选）' }}</label>
         <textarea v-model="statusDialog.reason" class="textarea" :placeholder="`账号：${statusDialog.nickname}`" />
       </div>
       <template #footer>

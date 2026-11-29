@@ -21,7 +21,7 @@ import java.util.List;
  * 认养人探视预约接口。身份只从鉴权上下文读取。
  */
 @RestController
-@RequestMapping("/api/v1/adoptions/{no}/visits")
+@RequestMapping("/api/v1/adoptions/{no}/visit-requests")
 public class AdoptionVisitController {
 
     private final AdoptionVisitService service;

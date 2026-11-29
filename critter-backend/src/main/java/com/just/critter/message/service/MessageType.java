@@ -3,7 +3,7 @@ package com.just.critter.message.service;
 import java.util.Locale;
 
 /**
- * 站内消息类型：认养到期、募捐进度、工单进展、审批结果、健康提醒、关注更新、离世通知。
+ * 四类消息与功能分析 FR-N-02 对齐：认养到期、募捐进度、工单进展、审批结果。
  */
 public enum MessageType {
 
@@ -13,7 +13,10 @@ public enum MessageType {
     APPROVAL_RESULT,
     HEALTH_REMINDER,
     FOLLOW_UPDATE,
-    ANIMAL_DECEASED;
+    ANIMAL_DEATH,
+    ANIMAL_DECEASED,
+    CARE_REMINDER,
+    VOLUNTEER_SUSPEND;
 
     public static MessageType parse(String value) {
         return MessageType.valueOf(value.trim().toUpperCase(Locale.ROOT));
