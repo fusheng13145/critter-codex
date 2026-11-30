@@ -50,14 +50,14 @@ public class AdoptionBenefitController {
         return Result.ok(benefits.cancelVisit(no, AuthContext.require().id(), visitId));
     }
 
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN", "SYS_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     @GetMapping("/visits/pending")
     public Result<List<AdoptionBenefitRepository.VisitAdminView>> pendingVisits(
             @RequestParam(defaultValue = "20") int limit) {
         return Result.ok(benefits.pendingVisits(limit));
     }
 
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN", "SYS_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     @PutMapping("/{no}/visits/{visitId}/review")
     public Result<AdoptionVisitView> review(@PathVariable String no,
                                             @PathVariable long visitId,

@@ -16,6 +16,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/clinics")
+@RequireRoles({"ANIMAL_ADMIN"})
 public class ClinicController {
 
     private final MedicalQueryService service;

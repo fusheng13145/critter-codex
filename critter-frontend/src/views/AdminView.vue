@@ -6,12 +6,11 @@ import UserPanel from '@/views/admin/UserPanel.vue'
 import DictPanel from '@/views/admin/DictPanel.vue'
 import RolePanel from '@/views/admin/RolePanel.vue'
 import RosterPanel from '@/views/admin/RosterPanel.vue'
-import FileAuditPanel from '@/views/admin/FileAuditPanel.vue'
 import MaintenancePanel from '@/views/admin/MaintenancePanel.vue'
 
 /**
- * P10 后台：日志 / 用户 / 学籍名单 / 字典 / 角色 / 附件审核 / 维护七个页签。
- * 附件审核对动物管理员与系统管理员开放，其余治理页签仅系统管理员。
+ * P10 后台：日志 / 用户 / 学籍名单 / 字典 / 角色 / 维护六个页签。
+ * 系统管理员只做平台治理，不审核业务素材；素材审核由动物管理员在“素材审核”页完成。
  */
 
 const active = ref('logs')
@@ -21,7 +20,7 @@ const active = ref('logs')
   <div>
     <PageHero
       title="后台管理"
-      desc="系统管理员负责治理：账号状态、身份审批、学籍名单、字典口径、日志审计与角色权限配置；附件审核对动物管理员开放。"
+      desc="系统管理员负责治理：账号状态、身份审批、学籍名单、字典口径、日志审计与角色权限配置；业务素材审核由动物管理员在素材审核页执行。"
     />
 
     <div class="card">
@@ -40,9 +39,6 @@ const active = ref('logs')
         </el-tab-pane>
         <el-tab-pane label="角色权限" name="roles" lazy>
           <RolePanel />
-        </el-tab-pane>
-        <el-tab-pane label="附件审核" name="files" lazy>
-          <FileAuditPanel />
         </el-tab-pane>
         <el-tab-pane label="系统维护" name="maintenance" lazy>
           <MaintenancePanel />

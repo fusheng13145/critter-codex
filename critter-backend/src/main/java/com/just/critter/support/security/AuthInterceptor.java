@@ -71,7 +71,13 @@ public class AuthInterceptor implements HandlerInterceptor {
 
         AuthContext.set(toCurrentUser(payload));
 
-        checkRoles(handler);
+        try {
+            checkRoles(handler);
+        } catch (RuntimeException ex) {
+            // preHandle 抛异常时 afterCompletion 不保证执行，必须在这里清掉，防止身份串请求。
+            AuthContext.clear();
+            throw ex;
+        }
         return true;
     }
 
@@ -86,6 +92,8 @@ public class AuthInterceptor implements HandlerInterceptor {
      * 有合法令牌就写入上下文，没有或非法则返回 null，不抛异常。
      */
     public CurrentUser authenticateIfPresent(HttpServletRequest request) {
+        // 匿名访问也必须从空上下文开始；否则线程复用会把上一个用户带给本次请求。
+        AuthContext.clear();
         String authorization = request.getHeader("Authorization");
         if (authorization == null || !authorization.startsWith(BEARER_PREFIX)) {
             return null;

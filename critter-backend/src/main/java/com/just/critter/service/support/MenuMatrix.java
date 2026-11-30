@@ -71,7 +71,7 @@ public final class MenuMatrix {
     private static final Set<String> ADOPTER_APIS =
             Set.of("animal:read", "report:write", "adoption:apply", "donation:write", "file:upload", "profile:write");
     private static final Set<String> VOLUNTEER_APIS =
-            Set.of("animal:read", "report:write", "adoption:apply", "donation:write", "file:upload", "profile:write",
+            Set.of("animal:read", "report:write", "donation:write", "file:upload", "profile:write",
                     "task:join");
     private static final Set<String> ANIMAL_ADMIN_APIS =
             Set.of("animal:read", "animal:write", "report:read", "report:accept", "adoption:audit",

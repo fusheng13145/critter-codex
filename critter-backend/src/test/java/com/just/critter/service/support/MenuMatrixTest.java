@@ -38,12 +38,13 @@ class MenuMatrixTest {
     }
 
     @Test
-    @DisplayName("认养申请按叠加身份开放：STUDENT 无 adoption:apply，ADOPTER/VOLUNTEER 有")
+    @DisplayName("认养申请只按 ADOPTER 身份开放：STUDENT/VOLUNTEER 无 adoption:apply，仅 ADOPTER 有")
     void adoption_apply_requires_identity() {
         assertThat(MenuMatrix.apisFor(Set.of("STUDENT"))).doesNotContain("adoption:apply");
         assertThat(MenuMatrix.apisFor(Set.of("ADOPTER"))).contains("adoption:apply");
-        assertThat(MenuMatrix.apisFor(Set.of("VOLUNTEER"))).contains("adoption:apply");
-        assertThat(MenuMatrix.apisFor(Set.of("STUDENT", "VOLUNTEER"))).contains("adoption:apply");
+        assertThat(MenuMatrix.apisFor(Set.of("VOLUNTEER"))).doesNotContain("adoption:apply");
+        assertThat(MenuMatrix.apisFor(Set.of("STUDENT", "VOLUNTEER"))).doesNotContain("adoption:apply");
+        assertThat(MenuMatrix.apisFor(Set.of("STUDENT", "ADOPTER", "VOLUNTEER"))).contains("adoption:apply");
     }
 
     @Test

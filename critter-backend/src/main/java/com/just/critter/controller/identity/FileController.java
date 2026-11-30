@@ -53,7 +53,7 @@ public class FileController {
 
     /** 附件审核工作台列表：审核动作（PUT /{fileId}/audit）的前端入口依赖它。 */
     @GetMapping
-    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<FileDtos.FilePage> list(
             @RequestParam(required = false) String auditStatus,
             @RequestParam(required = false) String bizType,
@@ -69,7 +69,7 @@ public class FileController {
 
     /** 素材审核队列（兼容档案域素材审核页）：返回完整列表，不分页。 */
     @GetMapping("/audit-queue")
-    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<List<FileDtos.FileMeta>> auditQueue(
             @RequestParam(required = false) String auditStatus,
             @RequestParam(required = false) String bizType) {
@@ -77,7 +77,7 @@ public class FileController {
     }
 
     @PutMapping("/{fileId}/audit")
-    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     public Result<FileDtos.FileMeta> audit(@PathVariable String fileId,
                                            @RequestParam(defaultValue = "PASS") String decision) {
         return Result.ok(fileService.audit(fileId, decision));

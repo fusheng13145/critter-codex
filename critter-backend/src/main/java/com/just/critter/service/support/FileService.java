@@ -33,6 +33,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -61,6 +62,9 @@ public class FileService {
             "GENERAL");
     /** 这几类要审核通过才能在公开页出现 */
     private static final Set<String> AUDIT_REQUIRED = Set.of("ANIMAL_PUBLIC", "PROJECT_COVER");
+    /** 票据、凭证、就诊与任务照片只允许上传人本人或管理员读取，防止按 fileId 横向越权。 */
+    private static final Set<String> OWNER_OR_ADMIN_ONLY = Set.of(
+            "ADOPTION_VOUCHER", "EXPENSE_VOUCHER", "VISIT_PHOTO", "GENERAL", "PATROL", "TASK_CHECKIN");
 
     private final SysFileMapper fileMapper;
     private final AuditLogService auditLog;
@@ -156,8 +160,16 @@ public class FileService {
         SysFile row = requireFile(fileId);
         boolean publicVisible = ("ANIMAL_PUBLIC".equals(row.getBizType()) && "PASSED".equals(row.getAuditStatus()))
                 || "PROJECT_SETTLEMENT".equals(row.getBizType());
-        if (!publicVisible && AuthContext.get() == null) {
-            throw new BusinessException(ErrorCode.NOT_LOGGED_IN);
+        if (!publicVisible) {
+            var viewer = AuthContext.get();
+            if (viewer == null) {
+                throw new BusinessException(ErrorCode.NOT_LOGGED_IN);
+            }
+            boolean ownerOrAdmin = viewer.isAdmin() || viewer.isSystemAdmin()
+                    || Objects.equals(row.getUploaderId(), viewer.id());
+            if (OWNER_OR_ADMIN_ONLY.contains(row.getBizType()) && !ownerOrAdmin) {
+                throw new BusinessException(ErrorCode.NO_PERMISSION);
+            }
         }
         Path path = Paths.get(properties.getFile().getStorageDir(), row.getPath()).toAbsolutePath().normalize();
         Resource resource = new FileSystemResource(path);

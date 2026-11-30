@@ -26,8 +26,8 @@ const auth = useAuthStore()
 const router = useRouter()
 /** 业务管理视角：认养审核/方案配置归动物管理员，系统管理员不参与业务。 */
 const isAdmin = computed(() => auth.isAnimalAdmin)
-/** 认养申请只对叠加身份 ADOPTER / VOLUNTEER 开放；普通注册学生先到个人中心申请身份。 */
-const canApply = computed(() => !isAdmin.value && (auth.hasRole('ADOPTER') || auth.hasRole('VOLUNTEER')))
+/** 认养申请只对叠加身份 ADOPTER 开放；普通学生与仅持 VOLUNTEER 的账号都先到个人中心申请认养人身份。 */
+const canApply = computed(() => !isAdmin.value && auth.hasRole('ADOPTER'))
 const activeTab = ref(isAdmin.value ? 'audit' : 'mine')
 
 const plans = ref<AdoptionPlan[]>([])

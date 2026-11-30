@@ -79,6 +79,8 @@ function validate(): boolean {
   if (form.description.trim().length < 10) errors.description = '描述至少 10 个字'
   if (form.description.length > 500) errors.description = '描述最多 500 个字'
   if (uploaded.value) errors.photos = '照片仍在上传，请稍候'
+  const firstError = Object.values(errors)[0]
+  if (firstError) ElMessage.warning(firstError)
   return Object.keys(errors).length === 0
 }
 

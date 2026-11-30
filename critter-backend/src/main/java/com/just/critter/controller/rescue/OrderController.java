@@ -53,6 +53,7 @@ public class OrderController {
     }
 
     @GetMapping("/{no}")
+    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN"})
     public Result<OrderDetail> detail(@PathVariable String no) {
         return Result.ok(service.detail(no));
     }

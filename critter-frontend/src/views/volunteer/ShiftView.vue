@@ -9,6 +9,7 @@ import type { AppealView, ShiftSignupView, ShiftView, SuspensionView } from '@/a
 
 const auth = useAuthStore()
 const isAdmin = computed(() => auth.isAdmin)
+const canVolunteer = computed(() => auth.hasRole('VOLUNTEER'))
 const tab = ref('week')
 
 const suspension = ref<SuspensionView | null>(null)
@@ -118,6 +119,10 @@ async function loadAppeals(): Promise<void> {
 }
 
 async function signup(row: ShiftView): Promise<void> {
+  if (!canVolunteer.value) {
+    ElMessage.info('仅志愿者可报名，请先在个人中心申请志愿者身份')
+    return
+  }
   try {
     await api.signupShift(row.id)
     ElMessage.success('已报名该班次')
@@ -265,7 +270,10 @@ async function closeShift(row: ShiftView): Promise<void> {
 }
 
 onMounted(async () => {
-  await Promise.all([loadWeek(), loadSuspension(), loadAppeals()])
+  const tasks: Promise<unknown>[] = [loadWeek()]
+  if (canVolunteer.value) tasks.push(loadSuspension())
+  if (canVolunteer.value || isAdmin.value) tasks.push(loadAppeals())
+  await Promise.all(tasks)
 })
 </script>
 
@@ -347,7 +355,7 @@ onMounted(async () => {
             <el-table-column label="操作" width="180" fixed="right">
               <template #default="{ row }">
                 <el-button
-                  v-if="!row.signed"
+                  v-if="canVolunteer && !row.signed"
                   size="small"
                   type="primary"
                   :disabled="!canSign(row)"

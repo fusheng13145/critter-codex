@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/handovers")
-@RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN", "SYS_ADMIN"})
+@RequireRoles({"ANIMAL_ADMIN"})
 public class HandoverController {
 
     private final HandoverService handovers;
