@@ -245,11 +245,11 @@ onMounted(() => {
           </PanelCard>
         </div>
 
-        <HealthRecordPanel :code="animal.code" :editable="auth.isAnimalAdmin" />
-
-        <AnimalVisitPanel :code="animal.code" />
-
-        <CommentPanel biz-type="ANIMAL" :biz-id="animal.code" />
+        <div class="record-stack">
+          <HealthRecordPanel :code="animal.code" :editable="auth.isAnimalAdmin" />
+          <AnimalVisitPanel :code="animal.code" />
+          <CommentPanel biz-type="ANIMAL" :biz-id="animal.code" />
+        </div>
 
         <PanelCard v-if="auth.hasRole('ANIMAL_ADMIN')" title="状态时间线">
           <div v-if="statusHistoryError" class="notice">{{ statusHistoryError }}</div>
@@ -491,5 +491,13 @@ onMounted(() => {
     width: 100%;
     height: 200px;
   }
+}
+
+/* 健康记录、就诊记录、留言讨论三块独立成卡，纵向留出统一间距 */
+.record-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin: 20px 0;
 }
 </style>
