@@ -334,7 +334,8 @@ onMounted(async () => {
     <div class="grid2 align-start panel-gap">
       <PanelCard title="我的身份申请">
         <template #extra>
-          <button class="btn sm ghost" type="button" @click="openApply">申请身份</button>
+          <button v-if="!auth.isSystemAdmin" class="btn sm ghost" type="button" @click="openApply">申请身份</button>
+          <span v-else class="muted small">系统管理员只负责审批</span>
         </template>
         <ul class="list">
           <li v-for="item in applications" :key="item.id">

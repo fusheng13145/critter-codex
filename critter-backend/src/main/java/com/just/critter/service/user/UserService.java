@@ -159,6 +159,10 @@ public class UserService {
         }
         SysUser user = requireUser(userId);
         Set<String> roles = authService.rolesOf(user);
+        if (MenuMatrix.isSystemAdmin(roles)) {
+            throw new BusinessException(ErrorCode.ROLE_MISMATCH.getCode(),
+                    "系统管理员只负责身份审批，不能申请叠加身份");
+        }
         if (roles.contains(roleCode)) {
             throw new BusinessException(ErrorCode.PARAM_INVALID.getCode(), "你已拥有该身份",
                     List.of(new com.just.critter.support.exception.FieldErrorItem("roleCode", "已拥有该身份")));

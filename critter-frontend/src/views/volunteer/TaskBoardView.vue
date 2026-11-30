@@ -84,7 +84,7 @@ const photos = ref<string[]>([])
 const checkinBusy = ref(false)
 
 const isAdmin = computed(() => auth.isAnimalAdmin)
-const canVolunteer = computed(() => auth.hasRole('VOLUNTEER'))
+const canVolunteer = computed(() => auth.hasRole('VOLUNTEER') && !auth.isSystemAdmin)
 const isSuspended = computed(() => my.value?.volunteerStatus === 'SUSPENDED')
 
 /** 与认养专区一致：菜单常驻，申请叠加身份统一回个人中心。 */
@@ -446,14 +446,14 @@ onMounted(() => {
   <PageHero title="志愿任务">
     <template #actions>
       <button v-if="isAdmin" class="btn" type="button" @click="openCreate">发布任务</button>
-      <button v-else-if="!canVolunteer" class="btn ghost" type="button" @click="goApplyVolunteer">
+      <button v-if="!canVolunteer && !auth.isSystemAdmin" class="btn ghost" type="button" @click="goApplyVolunteer">
         申请志愿者身份
       </button>
     </template>
   </PageHero>
 
-  <div v-if="!canVolunteer && !isAdmin" class="notice" style="margin-bottom: 12px">
-    当前为注册学生，可浏览任务广场；报名、打卡、我的任务与排班需要志愿者身份。
+  <div v-if="!canVolunteer && !auth.isSystemAdmin" class="notice" style="margin-bottom: 12px">
+    当前账号尚未获得志愿者身份，可浏览任务广场；报名、打卡、我的任务与排班需要志愿者身份。
   </div>
 
   <div class="card">
