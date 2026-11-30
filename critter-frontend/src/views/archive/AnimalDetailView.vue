@@ -12,7 +12,7 @@ import { ARCHIVE_TABS } from '@/constants/navigation'
 import PanelCard from '@/components/PanelCard.vue'
 import PageState from '@/components/PageState.vue'
 import StatusTag from '@/components/StatusTag.vue'
-import AuthImage from '@/components/AuthImage.vue'
+import AnimalCover from '@/components/AnimalCover.vue'
 import HealthRecordPanel from '@/views/archive/HealthRecordPanel.vue'
 import AnimalVisitPanel from '@/views/archive/AnimalVisitPanel.vue'
 import AnimalEditDialog from '@/views/archive/AnimalEditDialog.vue'
@@ -25,7 +25,6 @@ import { dateOnly, dateTime } from '@/utils/format'
 import {
   animalStatusLabel,
   categoryLabel,
-  fileIdFromUrl,
   genderLabel,
 } from '@/utils/domain'
 import { colorLabel, ensureAnimalColors } from '@/utils/animalColors'
@@ -186,7 +185,7 @@ onMounted(() => {
           <PanelCard title="档案概览">
             <div class="profile">
               <div class="profile-cover">
-                <AuthImage :file-id="fileIdFromUrl(animal.coverUrl)" :alt="animal.name ?? animal.code" fit="cover" />
+                <AnimalCover :cover-url="animal.coverUrl" :category="animal.category" :color="animal.color" :code="animal.code" :alt="animal.name ?? animal.code" fit="cover" />
               </div>
               <div class="profile-main">
                 <div class="profile-title">
@@ -239,11 +238,13 @@ onMounted(() => {
           </PanelCard>
         </div>
 
-        <HealthRecordPanel :code="animal.code" :editable="auth.isAnimalAdmin" />
+        <div class="record-stack">
+          <HealthRecordPanel :code="animal.code" :editable="auth.isAnimalAdmin" />
 
-        <AnimalVisitPanel :code="animal.code" />
+          <AnimalVisitPanel :code="animal.code" />
 
-        <CommentPanel biz-type="ANIMAL" :biz-id="animal.code" />
+          <CommentPanel biz-type="ANIMAL" :biz-id="animal.code" />
+        </div>
 
         <PanelCard v-if="auth.hasRole('ANIMAL_ADMIN')" title="状态时间线">
           <div v-if="statusHistoryError" class="notice">{{ statusHistoryError }}</div>
@@ -337,6 +338,14 @@ onMounted(() => {
   gap: 16px;
   margin-bottom: 16px;
   align-items: start;
+}
+
+/* 健康、就诊、留言三块信息各自独立成卡，留出清晰的阅读间隔。 */
+.record-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin: 8px 0 22px;
 }
 
 .profile {

@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 import * as fileApi from '@/api/file'
 import type { FileAuditItem } from '@/api/file'
 import { BizError } from '@/api/http'
+import AuthImage from '@/components/AuthImage.vue'
 import { dateTime, statusLabel } from '@/utils/format'
 
 /**
@@ -111,11 +112,12 @@ onMounted(load)
     <el-table :data="rows" v-loading="loading" stripe>
       <el-table-column label="预览" width="96">
         <template #default="{ row }">
-          <img
+          <AuthImage
             v-if="isImage(row)"
-            :src="fileApi.fileContentUrl(row.fileId)"
-            class="thumb"
+            :file-id="row.fileId"
             :alt="row.name"
+            fit="cover"
+            class="thumb"
           />
           <span v-else class="tag gray">PDF</span>
         </template>
