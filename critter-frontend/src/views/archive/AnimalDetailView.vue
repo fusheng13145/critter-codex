@@ -13,6 +13,7 @@ import PanelCard from '@/components/PanelCard.vue'
 import PageState from '@/components/PageState.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import AuthImage from '@/components/AuthImage.vue'
+import { defaultCover } from '@/utils/animalCover'
 import HealthRecordPanel from '@/views/archive/HealthRecordPanel.vue'
 import AnimalVisitPanel from '@/views/archive/AnimalVisitPanel.vue'
 import AnimalEditDialog from '@/views/archive/AnimalEditDialog.vue'
@@ -186,7 +187,12 @@ onMounted(() => {
           <PanelCard title="档案概览">
             <div class="profile">
               <div class="profile-cover">
-                <AuthImage :file-id="fileIdFromUrl(animal.coverUrl)" :alt="animal.name ?? animal.code" fit="cover" />
+                <AuthImage
+                  :file-id="fileIdFromUrl(animal.coverUrl)"
+                  :alt="animal.name ?? animal.code"
+                  :fallback-src="defaultCover(animal.category, animal.color, animal.code)"
+                  fit="cover"
+                />
               </div>
               <div class="profile-main">
                 <div class="profile-title">

@@ -12,8 +12,10 @@ const props = withDefaults(
     fileId?: string | null
     alt?: string
     fit?: 'cover' | 'contain'
+    /** 无附件或附件加载失败时展示的兜底图（例如档案按物种的默认封面） */
+    fallbackSrc?: string
   }>(),
-  { fileId: null, alt: '附件', fit: 'cover' },
+  { fileId: null, alt: '附件', fit: 'cover', fallbackSrc: '' },
 )
 
 const url = ref('')
@@ -51,7 +53,7 @@ onUnmounted(revoke)
 
 <template>
   <div class="auth-image" :class="{ loading }">
-    <img v-if="url" :src="url" :alt="alt" :style="{ objectFit: fit }" />
+    <img v-if="url || (fallbackSrc && !loading)" :src="url || fallbackSrc" :alt="alt" :style="{ objectFit: fit }" />
     <span v-else class="placeholder">{{ loading ? '···' : failed ? '附件' : '无图' }}</span>
   </div>
 </template>

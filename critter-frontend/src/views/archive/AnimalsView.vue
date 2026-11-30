@@ -11,6 +11,7 @@ import { ARCHIVE_TABS } from '@/constants/navigation'
 import PageState from '@/components/PageState.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import AuthImage from '@/components/AuthImage.vue'
+import { defaultCover } from '@/utils/animalCover'
 import AnimalCreateDialog from '@/views/archive/AnimalCreateDialog.vue'
 import { dateOnly } from '@/utils/format'
 import {
@@ -175,7 +176,12 @@ onMounted(() => {
           @click="router.push(`/animals/${animal.code}`)"
         >
           <div class="card-cover">
-            <AuthImage :file-id="fileIdFromUrl(animal.coverUrl)" :alt="animal.name ?? animal.code" fit="cover" />
+            <AuthImage
+              :file-id="fileIdFromUrl(animal.coverUrl)"
+              :alt="animal.name ?? animal.code"
+              :fallback-src="defaultCover(animal.category, animal.color, animal.code)"
+              fit="cover"
+            />
             <span class="card-status">
               <StatusTag :code="animal.status" :label="animalStatusLabel(animal.status)" />
             </span>
