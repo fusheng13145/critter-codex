@@ -7,7 +7,8 @@ public enum VisitStatus {
     PENDING,
     APPROVED,
     REJECTED,
-    COMPLETED;
+    COMPLETED,
+    CANCELED;
 
     public String label() {
         return switch (this) {
@@ -15,6 +16,7 @@ public enum VisitStatus {
             case APPROVED -> "已通过";
             case REJECTED -> "已拒绝";
             case COMPLETED -> "已完成";
+            case CANCELED -> "已取消";
         };
     }
 }

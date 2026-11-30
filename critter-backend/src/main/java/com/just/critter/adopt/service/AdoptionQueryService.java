@@ -162,6 +162,7 @@ public class AdoptionQueryService {
             case APPROVED -> "已通过";
             case REJECTED -> "已驳回";
             case COMPLETED -> "已完成";
+            case CANCELED -> "已取消";
         };
     }
 
