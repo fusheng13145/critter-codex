@@ -55,6 +55,7 @@ public class VolunteerStatusController {
     }
 
     @PostMapping("/volunteer/appeal")
+    @RequireRoles({"VOLUNTEER"})
     public Result<Void> appeal() {
         CurrentUser current = AuthContext.require();
         service.appeal(current.id());
@@ -76,12 +77,14 @@ public class VolunteerStatusController {
     }
 
     @GetMapping("/volunteer/schedule")
+    @RequireRoles({"VOLUNTEER"})
     public Result<List<ScheduleView>> listSchedule(@RequestParam(required = false) LocalDate weekStart) {
         CurrentUser current = AuthContext.require();
         return Result.ok(service.listSchedule(current.id(), weekStart));
     }
 
     @PutMapping("/volunteer/schedule")
+    @RequireRoles({"VOLUNTEER"})
     public Result<Void> saveSchedule(@Valid @RequestBody SaveScheduleRequest request) {
         CurrentUser current = AuthContext.require();
         service.saveSchedule(current.id(), request.weekStart(), request.slots(), request.note());

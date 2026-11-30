@@ -42,7 +42,7 @@ public class ShiftController {
         return Result.ok(shifts.me(AuthContext.require().id()));
     }
 
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN", "SYS_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     @PostMapping
     public Result<ShiftView> create(@RequestBody(required = false) ShiftCreateRequest request) {
         return Result.ok(shifts.create(request == null ? null : request.toCommand(),
@@ -59,20 +59,20 @@ public class ShiftController {
         return Result.ok(shifts.checkin(id, AuthContext.require().id()));
     }
 
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN", "SYS_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     @GetMapping("/{id}/signups")
     public Result<List<ShiftSignupView>> signups(@PathVariable long id) {
         return Result.ok(shifts.signups(id));
     }
 
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN", "SYS_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     @PutMapping("/{id}/close")
     public Result<ShiftView> close(@PathVariable long id,
                                    @RequestBody(required = false) Map<String, String> body) {
         return Result.ok(shifts.close(id, body == null ? null : body.get("action")));
     }
 
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN", "SYS_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     @PutMapping("/{id}/signups/{userId}/absent")
     public Result<AbsenceResult> markAbsent(@PathVariable long id, @PathVariable long userId) {
         return Result.ok(shifts.markAbsent(id, userId, AuthContext.require().id()));
@@ -89,7 +89,7 @@ public class ShiftController {
         return Result.ok(shifts.myAppeals(AuthContext.require().id()));
     }
 
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN", "SYS_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     @GetMapping("/appeals")
     public Result<PageResult<AppealView>> appeals(
             @RequestParam(required = false) String status,
@@ -98,7 +98,7 @@ public class ShiftController {
         return Result.ok(shifts.listAppeals(status, new PageQuery(page, size)));
     }
 
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN", "SYS_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     @PutMapping("/appeals/{id}/review")
     public Result<AppealView> reviewAppeal(@PathVariable long id,
                                            @RequestBody(required = false) Map<String, String> body) {

@@ -100,13 +100,13 @@ public class UserController {
     }
 
     @GetMapping("/applications")
-    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"SYS_ADMIN", "SYSTEM_ADMIN"})
     public Result<List<UserDtos.ApplicationView>> pendingApplications() {
         return Result.ok(userService.pendingApplications());
     }
 
     @PutMapping("/applications/{id}")
-    @RequireRoles({"ANIMAL_ADMIN", "SYS_ADMIN", "SYSTEM_ADMIN"})
+    @RequireRoles({"SYS_ADMIN", "SYSTEM_ADMIN"})
     public Result<UserDtos.ApplicationView> review(@PathVariable long id,
                                                    @Valid @RequestBody UserDtos.ReviewRequest request) {
         boolean approve = "APPROVE".equalsIgnoreCase(request.decision().trim());

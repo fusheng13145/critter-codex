@@ -21,6 +21,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/visits")
+@RequireRoles({"ANIMAL_ADMIN"})
 public class VisitController {
 
     private final VisitService visitService;

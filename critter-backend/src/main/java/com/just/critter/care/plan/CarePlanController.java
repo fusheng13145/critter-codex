@@ -19,6 +19,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/care/plans")
+@RequireRoles({"ANIMAL_ADMIN"})
 public class CarePlanController {
 
     private final CarePlanService plans;
@@ -42,14 +43,14 @@ public class CarePlanController {
         return Result.ok(plans.overdue(limit));
     }
 
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN", "SYS_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     @PostMapping
     public Result<CarePlanView> create(@RequestBody(required = false) CarePlanCreateRequest request) {
         return Result.ok(plans.create(request == null ? null : request.toCommand(),
                 AuthContext.require().id()));
     }
 
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN", "SYS_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     @PutMapping("/{id}/complete")
     public Result<CarePlanView> complete(@PathVariable long id,
                                          @RequestBody(required = false) Map<String, String> body) {
@@ -58,7 +59,7 @@ public class CarePlanController {
                 AuthContext.require().id()));
     }
 
-    @RequireRoles({"ANIMAL_ADMIN", "SYSTEM_ADMIN", "SYS_ADMIN"})
+    @RequireRoles({"ANIMAL_ADMIN"})
     @PutMapping("/{id}/cancel")
     public Result<CarePlanView> cancel(@PathVariable long id,
                                        @RequestBody(required = false) Map<String, String> body) {

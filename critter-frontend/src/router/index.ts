@@ -83,7 +83,7 @@ const routes: RouteRecordRaw[] = [
         path: 'media',
         name: 'media-queue',
         component: () => import('@/views/archive/MediaQueueView.vue'),
-        meta: { title: '素材审核', menu: 'archive', owner: 'B' },
+        meta: { title: '素材审核', menu: 'archive', owner: 'B', adminOnly: true },
       },
       {
         path: 'species',
@@ -113,13 +113,13 @@ const routes: RouteRecordRaw[] = [
         path: 'adopt/plans',
         name: 'plan-manage',
         component: () => import('@/views/adopt/PlanManageView.vue'),
-        meta: { title: '认养方案配置', menu: 'adopt', owner: 'C' },
+        meta: { title: '认养方案配置', menu: 'adopt', owner: 'C', adminOnly: true },
       },
       {
         path: 'adopt/handovers',
         name: 'handovers',
         component: () => import('@/views/adopt/HandoverView.vue'),
-        meta: { title: '领养回访', menu: 'adopt', owner: 'C' },
+        meta: { title: '领养回访', menu: 'adopt', owner: 'C', adminOnly: true },
       },
       {
         path: 'adopt/:no/benefits',
@@ -161,7 +161,7 @@ const routes: RouteRecordRaw[] = [
         path: 'orders',
         name: 'orders',
         component: () => import('@/views/rescue/OrdersView.vue'),
-        meta: { title: '工单看板', menu: 'report', owner: 'B' },
+        meta: { title: '工单看板', menu: 'report', owner: 'B', adminOnly: true },
       },
       {
         // 后端菜单仍下发 /fund，旧入口统一跳到 /projects，避免维护两套路由

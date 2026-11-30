@@ -29,8 +29,14 @@ public class OptionalAuthInterceptor implements HandlerInterceptor {
         if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
             return true;
         }
-        delegate.authenticateIfPresent(request);
-        delegate.enforceRoles(handler);
+        try {
+            delegate.authenticateIfPresent(request);
+            delegate.enforceRoles(handler);
+        } catch (RuntimeException ex) {
+            // 角色校验失败会抛出 20003，此时 afterCompletion 不保证执行，必须立即清上下文。
+            AuthContext.clear();
+            throw ex;
+        }
         return true;
     }
 
