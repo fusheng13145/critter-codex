@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
+import { roleLabel } from '@/utils/format'
 import brandMark from '@/assets/brand-mark-white.png'
 
 /**
@@ -31,6 +32,13 @@ const ICONS: Record<string, string> = {
 }
 
 const menus = computed(() => auth.menus)
+const roleText = computed(() => {
+  const roles = auth.user?.roles ?? []
+  const overlays = roles.filter((role) => role === 'ADOPTER' || role === 'VOLUNTEER')
+  const primary = roles.find((role) => role !== 'ADOPTER' && role !== 'VOLUNTEER')
+  const labels = [...overlays, primary ?? roles[0]].filter(Boolean).map((role) => roleLabel(role))
+  return labels.length ? labels.join(' / ') : '游客'
+})
 const crumb = computed(() => (route.meta.title as string | undefined) ?? '工作台')
 const today = computed(() => {
   const now = new Date()
@@ -105,7 +113,7 @@ onMounted(() => {
       <header class="topbar">
         <div class="crumb"><b>{{ crumb }}</b></div>
         <div class="top-actions">
-          <span class="pill">{{ auth.user?.primaryRoleLabel ?? '游客' }}</span>
+          <span class="pill">{{ roleText }}</span>
           <span class="muted" style="font-size: 12px">{{ today }}</span>
           <el-dropdown trigger="click" popper-class="user-menu" placement="bottom-end" @command="handleCommand">
             <span class="avatar" :title="auth.displayName">{{ auth.avatarText }}</span>

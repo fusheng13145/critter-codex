@@ -40,6 +40,7 @@ const exportBusy = ref(false)
 const appealing = ref(false)
 const joinBusy = ref(0)
 const cancelBusy = ref(0)
+const confirmBusy = ref(false)
 
 const exportTerm = ref<'all' | 'current' | 'previous' | 'custom'>('all')
 const exportFrom = ref('')
@@ -307,7 +308,8 @@ async function markAbsent(row: SignupDetailView): Promise<void> {
 }
 
 async function join(task: TaskView): Promise<void> {
-  if (joinBusy.value) return
+  if (joinBusy.value || confirmBusy.value) return
+  confirmBusy.value = true
   try {
     await ElMessageBox.confirm(
       `确认报名「${task.title}」？开始时间 ${dateTime(task.startAt)}，地点 ${task.pointName || '待定'}。报名后可在任务卡或“我的任务”中取消。`,
@@ -316,6 +318,8 @@ async function join(task: TaskView): Promise<void> {
     )
   } catch {
     return
+  } finally {
+    confirmBusy.value = false
   }
   joinBusy.value = task.taskId
   try {
@@ -331,7 +335,8 @@ async function join(task: TaskView): Promise<void> {
 }
 
 async function cancelSignup(taskId: number, title: string): Promise<void> {
-  if (cancelBusy.value) return
+  if (cancelBusy.value || confirmBusy.value) return
+  confirmBusy.value = true
   try {
     await ElMessageBox.confirm(
       `确认取消报名「${title}」？取消后会释放名额，之后仍可重新报名。`,
@@ -340,6 +345,8 @@ async function cancelSignup(taskId: number, title: string): Promise<void> {
     )
   } catch {
     return
+  } finally {
+    confirmBusy.value = false
   }
   cancelBusy.value = taskId
   try {
