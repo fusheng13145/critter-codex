@@ -140,6 +140,7 @@ export const VISIT_STATUS_LABELS: Record<string, string> = {
   APPROVED: '已通过',
   REJECTED: '已驳回',
   COMPLETED: '已完成',
+  CANCELED: '已取消',
 }
 
 export function visitStatusLabel(code: string | null | undefined): string {
@@ -152,6 +153,7 @@ export function visitStatusType(
 ): 'success' | 'warning' | 'danger' | 'info' {
   if (code === 'APPROVED' || code === 'COMPLETED') return 'success'
   if (code === 'REJECTED') return 'danger'
+  if (code === 'CANCELED') return 'info'
   return 'warning'
 }
 
