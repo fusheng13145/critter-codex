@@ -35,7 +35,7 @@ public class AdoptionController {
     }
 
     @PostMapping
-    @RequireRoles({"ADOPTER", "VOLUNTEER"})
+    @RequireRoles({"ADOPTER"})
     public Result<CreatedAdoption> create(@Valid @RequestBody CreateAdoptionRequest request) {
         CurrentUser user = requireApplicant();
         return Result.ok(applicationService.create(request.toCommand(), user.id()));
@@ -50,12 +50,13 @@ public class AdoptionController {
     }
 
     /**
-     * 认养申请是叠加身份能力，不是登录即可：仅 STUDENT 的账号必须先申请 ADOPTER / VOLUNTEER。
+     * 认养申请是认养人的专属能力，不是登录或志愿者身份即可：
+     * 仅 STUDENT 或仅有 VOLUNTEER 的账号必须先申请并通过 ADOPTER。
      * 拦截器注解与这里的显式校验双保险，避免测试切片或后续改路由时漏掉鉴权。
      */
     private CurrentUser requireApplicant() {
         CurrentUser user = AuthContext.require();
-        if (!user.hasRole("ADOPTER") && !user.hasRole("VOLUNTEER")) {
+        if (!user.hasRole("ADOPTER")) {
             throw new BusinessException(ErrorCode.ROLE_MISMATCH);
         }
         return user;

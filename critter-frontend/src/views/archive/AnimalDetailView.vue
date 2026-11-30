@@ -60,7 +60,7 @@ const applyForm = reactive({ guardianConsent: false, housingNote: '', contact: '
 
 const canApply = computed(() => {
   if (!animal.value || auth.isAdmin) return false
-  if (!auth.hasRole('ADOPTER') && !auth.hasRole('VOLUNTEER')) return false
+  if (!auth.hasRole('ADOPTER')) return false
   return ELIGIBLE_STATUS.includes(animal.value.status)
 })
 

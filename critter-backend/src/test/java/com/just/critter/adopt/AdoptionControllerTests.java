@@ -89,4 +89,28 @@ class AdoptionControllerTests {
 
         verifyNoInteractions(adoptionApplicationService);
     }
+
+    @Test
+    @DisplayName("仅 VOLUNTEER 身份直调认养接口：403/20003，必须先获批 ADOPTER")
+    void volunteerWithoutAdopterRoleIsRejected() throws Exception {
+        String volunteerToken = jwtService.issueAccess(
+                2003L, "2023019003", "STUDENT", Set.of("STUDENT", "VOLUNTEER"), "测试环境").token();
+
+        mockMvc.perform(post("/api/v1/adoptions")
+                        .header("Authorization", "Bearer " + volunteerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "animalCode": "CAT-2026-031",
+                                  "planId": 2,
+                                  "promiseAccepted": true,
+                                  "contact": "13800000000",
+                                  "remark": "志愿者越权测试"
+                                }
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(20003));
+
+        verifyNoInteractions(adoptionApplicationService);
+    }
 }

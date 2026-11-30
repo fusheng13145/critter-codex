@@ -34,7 +34,7 @@ public class AdoptionRequestController {
     }
 
     @PostMapping
-    @RequireRoles({"ADOPTER", "VOLUNTEER"})
+    @RequireRoles({"ADOPTER"})
     public Result<RequestView> create(@Valid @RequestBody AdoptionRequestSubmitRequest request) {
         CurrentUser user = requireApplicant();
         return Result.ok(service.submit(request.toCommand(), user.id()));
@@ -90,10 +90,10 @@ public class AdoptionRequestController {
         return user.isAdmin() || user.isSystemAdmin();
     }
 
-    /** 离校领养申请同样只对 ADOPTER / VOLUNTEER 叠加身份开放；拦截器之外再显式校验一次。 */
+    /** 离校领养申请同样只对 ADOPTER 叠加身份开放；拦截器之外再显式校验一次。 */
     private CurrentUser requireApplicant() {
         CurrentUser user = AuthContext.require();
-        if (!user.hasRole("ADOPTER") && !user.hasRole("VOLUNTEER")) {
+        if (!user.hasRole("ADOPTER")) {
             throw new BusinessException(ErrorCode.ROLE_MISMATCH);
         }
         return user;
