@@ -8,7 +8,7 @@
 --   * 仅用于本机演示库 critter_codex；
 --   * 开头清理本脚本负责的四组表，避免重复执行堆数据；
 --   * 时间以 2026-11-29 为基准，排班覆盖本周与下周；
---   * 账号 7（2023019001）补一条生效认养，便于学生视角验收“认养人专属页”。
+--   * 演示认养记录归属账号 4/5；账号 7 仅保留学生与志愿者身份。
 -- ============================================================================
 
 SET NAMES utf8mb4;
@@ -25,44 +25,9 @@ DELETE FROM adoption_post;
 DELETE FROM adoption_visit;
 DELETE FROM care_plan;
 
-DELETE FROM adoption WHERE adoption_no = 'AD20261129007';
-UPDATE animal SET adopted = 0 WHERE code = 'CAT-2026-001';
-
 -- ----------------------------------------------------------------------------
--- 二、给演示学生 7 补一条生效认养（猫屋季度守护）
+-- 二、认养人专属动态与探视（adoption_post / adoption_visit）
 -- ----------------------------------------------------------------------------
-INSERT INTO adoption
-    (adoption_no, user_id, animal_id, animal_code, plan_id, amount, period,
-     start_date, end_date, status, auditor_id, audit_reason, contact,
-     promise_accepted_at, created_at, created_by, remark)
-SELECT 'AD20261129007', 7, a.id, a.code, 3, 9000, 'QUARTER',
-       '2026-09-01', '2027-03-01', 'ACTIVE', 2, '演示数据：材料齐全，审核通过',
-       '2023019001@stu.just.edu.cn', '2026-09-01 10:00:00', NOW(), 2,
-       '演示数据：学生 7 的生效认养，用于认养人专属页验收'
-FROM animal a
-WHERE a.code = 'CAT-2026-001';
-
-UPDATE animal SET adopted = 1 WHERE code = 'CAT-2026-001';
-
--- ----------------------------------------------------------------------------
--- 三、认养人专属动态与探视（adoption_post / adoption_visit）
--- ----------------------------------------------------------------------------
-INSERT INTO adoption_post (adoption_id, author_id, title, content, created_at, created_by)
-SELECT a.id, 7, '年糕最近很爱晒太阳', '这几天午后都在中心湖东岸的矮墙上趴着，精神和食欲都不错。', '2026-11-20 18:30:00', 7
-FROM adoption a WHERE a.adoption_no = 'AD20261129007';
-
-INSERT INTO adoption_post (adoption_id, author_id, title, content, created_at, created_by)
-SELECT a.id, 7, '本周体重记录', '这周称重 4.2kg，比上月稳定；志愿同学帮忙补了驱虫记录。', '2026-11-24 19:10:00', 7
-FROM adoption a WHERE a.adoption_no = 'AD20261129007';
-
-INSERT INTO adoption_post (adoption_id, author_id, title, content, created_at, created_by)
-SELECT a.id, 7, '猫屋垫子已更换', '周末把旧垫子洗晒后换上了新垫，年糕已经先躺上去试过了。', '2026-11-27 16:40:00', 7
-FROM adoption a WHERE a.adoption_no = 'AD20261129007';
-
-INSERT INTO adoption_post (adoption_id, author_id, title, content, created_at, created_by)
-SELECT a.id, 7, '十二月探视安排', '计划 12 月 12 日下午去看年糕，已经提交探视预约，等管理员确认。', '2026-11-29 09:20:00', 7
-FROM adoption a WHERE a.adoption_no = 'AD20261129007';
-
 INSERT INTO adoption_post (adoption_id, author_id, title, content, created_at, created_by)
 SELECT a.id, 4, '阿灰的近况', '阿灰最近散步很积极，早晚各一次，精神状态稳定。', '2026-11-25 20:00:00', 4
 FROM adoption a WHERE a.adoption_no = 'AD20261121001';
@@ -70,39 +35,6 @@ FROM adoption a WHERE a.adoption_no = 'AD20261121001';
 INSERT INTO adoption_post (adoption_id, author_id, title, content, created_at, created_by)
 SELECT a.id, 5, '球球的周末', '球球周末在院子里追了一会儿落叶，回来后睡得很沉。', '2026-11-26 21:15:00', 5
 FROM adoption a WHERE a.adoption_no = 'AD20261121002';
-
--- 用户 7 的探视：待审 / 已通过 / 已驳回 / 已取消，覆盖四种状态
-INSERT INTO adoption_visit
-    (adoption_id, visit_date, time_slot, user_id, animal_code, planned_at,
-     note, status, reviewer_id, review_reason, decided_at, created_by, created_at)
-SELECT a.id, DATE '2026-12-05', '09:00-11:00', a.user_id, a.animal_code,
-       '2026-12-05 09:00:00', '想看看年糕最近的体重变化', 'PENDING',
-       NULL, NULL, NULL, 7, '2026-11-28 10:00:00'
-FROM adoption a WHERE a.adoption_no = 'AD20261129007';
-
-INSERT INTO adoption_visit
-    (adoption_id, visit_date, time_slot, user_id, animal_code, planned_at,
-     note, status, reviewer_id, review_reason, decided_at, created_by, created_at)
-SELECT a.id, DATE '2026-12-12', '15:00-17:00', a.user_id, a.animal_code,
-       '2026-12-12 15:00:00', '带新垫子和猫抓板过去', 'APPROVED',
-       2, '同意，请在猫屋区域探视', '2026-11-28 15:00:00', 7, '2026-11-27 09:30:00'
-FROM adoption a WHERE a.adoption_no = 'AD20261129007';
-
-INSERT INTO adoption_visit
-    (adoption_id, visit_date, time_slot, user_id, animal_code, planned_at,
-     note, status, reviewer_id, review_reason, decided_at, created_by, created_at)
-SELECT a.id, DATE '2026-11-18', '10:00-12:00', a.user_id, a.animal_code,
-       '2026-11-18 10:00:00', '临时想过去看看', 'REJECTED',
-       2, '当天猫屋消毒，暂不开放探视', '2026-11-17 17:00:00', 7, '2026-11-17 12:00:00'
-FROM adoption a WHERE a.adoption_no = 'AD20261129007';
-
-INSERT INTO adoption_visit
-    (adoption_id, visit_date, time_slot, user_id, animal_code, planned_at,
-     note, status, reviewer_id, review_reason, decided_at, created_by, created_at)
-SELECT a.id, DATE '2026-11-22', '14:00-16:00', a.user_id, a.animal_code,
-       '2026-11-22 14:00:00', '当天课程冲突，取消预约', 'CANCELED',
-       NULL, NULL, NULL, 7, '2026-11-21 09:00:00'
-FROM adoption a WHERE a.adoption_no = 'AD20261129007';
 
 -- 管理员待审池再补两条其他认养单，方便后台“探视预约”页签演示
 INSERT INTO adoption_visit
@@ -122,7 +54,7 @@ SELECT a.id, DATE '2026-11-27', '16:00-18:00', a.user_id, a.animal_code,
 FROM adoption a WHERE a.adoption_no = 'AD20261121002';
 
 -- ----------------------------------------------------------------------------
--- 四、志愿排班：本周 + 下周，覆盖开放/关闭/取消与签到/缺勤
+-- 三、志愿排班：本周 + 下周，覆盖开放/关闭/取消与签到/缺勤
 -- ----------------------------------------------------------------------------
 INSERT INTO volunteer_shift
     (shift_no, title, point_id, shift_date, start_time, end_time, capacity, booked, status, created_by, created_at)
@@ -210,7 +142,7 @@ UPDATE volunteer SET absence_streak = 1, total_hours = 2.0 WHERE user_id = 7;
 UPDATE volunteer SET total_hours = 24.0 WHERE user_id = 5;
 
 -- ----------------------------------------------------------------------------
--- 五、疫苗与用药计划（照护计划）
+-- 四、疫苗与用药计划（照护计划）
 -- ----------------------------------------------------------------------------
 INSERT INTO care_plan
     (plan_no, animal_id, type, item_name, dosage, plan_date, status, result,
@@ -283,7 +215,7 @@ SELECT 'CP20261215010', a.id, 'MEDICATION', '体外驱虫滴剂', '1 支', '2026
 FROM animal a WHERE a.code = 'CAT-2026-030';
 
 -- ----------------------------------------------------------------------------
--- 六、领养交接与 7/30/90 天回访
+-- 五、领养交接与 7/30/90 天回访
 -- ----------------------------------------------------------------------------
 INSERT INTO animal_handover
     (handover_no, animal_id, animal_code, adopter_name, contact, guardian_consent,
@@ -354,7 +286,7 @@ VALUES
 (@h4, 3, '2027-02-25', 'MISSED', NULL, '已退回校园，后续回访关闭', NULL, 2, '2026-11-27 14:00:00', 2);
 
 -- ----------------------------------------------------------------------------
--- 七、结果核对
+-- 六、结果核对
 -- ----------------------------------------------------------------------------
 SELECT 'volunteer_shift' AS table_name, COUNT(*) AS rows_count FROM volunteer_shift
 UNION ALL SELECT 'volunteer_shift_signup', COUNT(*) FROM volunteer_shift_signup
