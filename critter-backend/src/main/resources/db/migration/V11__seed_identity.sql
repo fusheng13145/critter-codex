@@ -169,12 +169,12 @@ INSERT IGNORE INTO sys_user (user_no, email, password_hash, nickname, dept, prim
 ('2023010104', '2023010104@stu.just.edu.cn', '$2a$10$9JoEv74yOqqNEn9vEA7PPOVXEwuiVH.tQ5NaypcMHuBV6GKeyi8zm', '苏晚', '环境工程学院', 'STUDENT', 'ACTIVE'),
 ('2023010105', '2023010105@stu.just.edu.cn', '$2a$10$9JoEv74yOqqNEn9vEA7PPOVXEwuiVH.tQ5NaypcMHuBV6GKeyi8zm', '周予', '外国语学院', 'STUDENT', 'DISABLED');
 
--- 主角色学生补 STUDENT 叠加行；陈芋、苏晚为认养演示账号，苏晚同时持有志愿者身份
+-- 主角色学生补 STUDENT 叠加行；另给陈芋 ADOPTER、苏晚 VOLUNTEER
 INSERT IGNORE INTO sys_user_role (user_id, role_code, status, granted_at, granted_by)
 SELECT id, 'STUDENT', 'GRANTED', NOW(), id FROM sys_user WHERE primary_role = 'STUDENT';
 
 INSERT IGNORE INTO sys_user_role (user_id, role_code, status, granted_at, granted_by)
-SELECT id, 'ADOPTER', 'GRANTED', NOW(), 1 FROM sys_user WHERE user_no IN ('2023010103', '2023010104');
+SELECT id, 'ADOPTER', 'GRANTED', NOW(), 1 FROM sys_user WHERE user_no = '2023010103';
 
 INSERT IGNORE INTO sys_user_role (user_id, role_code, status, granted_at, granted_by, available_slots)
 SELECT id, 'VOLUNTEER', 'GRANTED', NOW(), 1, '周三下午 / 周六上午' FROM sys_user WHERE user_no = '2023010104';

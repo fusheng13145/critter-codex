@@ -124,6 +124,20 @@ class UserServiceTest {
     }
 
     @Test
+    @DisplayName("待审身份申请带回申请人学号与姓名")
+    void pending_applications_expose_applicant_identity() {
+        when(userRoles.selectList(any())).thenReturn(List.of(pendingApplication("ADOPTER")));
+        when(users.selectBatchIds(any())).thenReturn(List.of(student));
+
+        List<UserDtos.ApplicationView> applications = service.pendingApplications();
+
+        assertThat(applications).hasSize(1);
+        assertThat(applications.get(0).userNo()).isEqualTo("2023019001");
+        assertThat(applications.get(0).nickname()).isEqualTo("青檐一号");
+        assertThat(applications.get(0).roleLabel()).isEqualTo("认养人");
+    }
+
+    @Test
     @DisplayName("申请志愿者：落 PENDING 行，不提前拿到角色")
     void apply_role_creates_pending_row() {
         when(users.selectById(1001L)).thenReturn(student);

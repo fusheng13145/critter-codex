@@ -33,6 +33,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 个人中心与用户治理：资料维护、改密、身份申请、登录日志、用户列表与禁用。
@@ -194,14 +196,14 @@ public class UserService {
                 .eq(SysUserRole::getUserId, userId)
                 .ne(SysUserRole::getRoleCode, "STUDENT")
                 .orderByDesc(SysUserRole::getId));
-        return rows.stream().map(this::toApplication).toList();
+        return toApplications(rows);
     }
 
     public List<UserDtos.ApplicationView> pendingApplications() {
         List<SysUserRole> rows = userRoleMapper.selectList(Wrappers.<SysUserRole>lambdaQuery()
                 .eq(SysUserRole::getStatus, "PENDING")
                 .orderByAsc(SysUserRole::getId));
-        return rows.stream().map(this::toApplication).toList();
+        return toApplications(rows);
     }
 
     @Transactional
@@ -242,7 +244,8 @@ public class UserService {
                 String.valueOf(applicationId), Map.of("status", "PENDING"),
                 Map.of("status", patch.getStatus(),
                         "expireHours", expireHours == null ? "permanent" : expireHours));
-        return toApplication(userRoleMapper.selectById(applicationId));
+        SysUserRole reviewed = userRoleMapper.selectById(applicationId);
+        return toApplication(reviewed, userMapper.selectById(reviewed.getUserId()));
     }
 
     // ---------------- 登录日志与用户列表 ----------------
@@ -333,8 +336,21 @@ public class UserService {
 
     // ---------------- 内部 ----------------
 
-    private UserDtos.ApplicationView toApplication(SysUserRole row) {
-        return new UserDtos.ApplicationView(row.getId(), row.getRoleCode(),
+    private List<UserDtos.ApplicationView> toApplications(List<SysUserRole> rows) {
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, SysUser> userMap = userMapper.selectBatchIds(
+                        rows.stream().map(SysUserRole::getUserId).distinct().toList())
+                .stream().collect(Collectors.toMap(SysUser::getId, Function.identity()));
+        return rows.stream().map(row -> toApplication(row, userMap.get(row.getUserId()))).toList();
+    }
+
+    private UserDtos.ApplicationView toApplication(SysUserRole row, SysUser user) {
+        return new UserDtos.ApplicationView(row.getId(),
+                user == null ? null : user.getUserNo(),
+                user == null ? null : user.getNickname(),
+                row.getRoleCode(),
                 MenuMatrix.roleLabel(row.getRoleCode()), row.getStatus(), row.getApplyReason(),
                 row.getCreatedAt(), row.getGrantedBy(), row.getExpireAt());
     }

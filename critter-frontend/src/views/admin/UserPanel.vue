@@ -284,6 +284,9 @@ onMounted(() => {
     <h2 style="margin: 24px 0 10px">待审身份申请</h2>
     <el-table :data="applications" stripe>
       <el-table-column prop="id" label="#" width="70" />
+      <el-table-column label="学号" width="130">
+        <template #default="{ row }">{{ row.userNo || '—' }}</template>
+      </el-table-column>
       <el-table-column label="申请身份" width="130">
         <template #default="{ row }">{{ row.roleLabel }}</template>
       </el-table-column>
@@ -349,7 +352,8 @@ onMounted(() => {
 
     <el-dialog v-model="reviewDialog.visible" title="通过身份申请" width="480px">
       <p class="muted" style="margin-top: 0">
-        申请人：{{ reviewDialog.application?.roleLabel }}（申请单 #{{ reviewDialog.application?.id }}）。
+        申请人：{{ reviewDialog.application?.userNo || '—' }}
+        · 申请身份 {{ reviewDialog.application?.roleLabel }}（申请单 #{{ reviewDialog.application?.id }}）。
         临时授权到期后由系统自动回收为"已过期"，期间该身份正常生效。
       </p>
       <div class="field">
