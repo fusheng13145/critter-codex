@@ -60,6 +60,9 @@ public final class UserDtos {
 
     public record ApplicationView(
             long id,
+            /** 申请人学号；审批列表据此识别“是谁在申请” */
+            String userNo,
+            String nickname,
             String roleCode,
             String roleLabel,
             String status,

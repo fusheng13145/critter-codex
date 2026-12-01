@@ -308,8 +308,8 @@ onMounted(load)
             <li v-for="item in pendingAppeals" :key="item.id">
               <span class="dot" />
               <span class="grow">
-                {{ roleLabel(item.roleCode) }}
-                <span class="muted" style="font-size: 12px">· {{ dateTime(item.appliedAt) }}</span>
+                <span class="tag gray">{{ item.userNo || '—' }}</span>
+                <span class="muted" style="font-size: 12px">· {{ roleLabel(item.roleCode) }} · {{ dateTime(item.appliedAt) }}</span>
                 <br />
                 <span class="muted" style="font-size: 12px">{{ item.reason ?? '—' }}</span>
               </span>

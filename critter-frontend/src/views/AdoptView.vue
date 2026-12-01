@@ -26,8 +26,8 @@ const auth = useAuthStore()
 const router = useRouter()
 /** 业务管理视角：认养审核/方案配置归动物管理员，系统管理员不参与业务。 */
 const isAdmin = computed(() => auth.isAnimalAdmin)
-/** 认养申请只对叠加身份 ADOPTER 开放；普通学生与仅持 VOLUNTEER 的账号都先到个人中心申请认养人身份。 */
-const canApply = computed(() => !isAdmin.value && auth.hasRole('ADOPTER'))
+/** 认养申请只对叠加身份 ADOPTER 开放；动物管理员可叠加申请，系统管理员只负责身份审批。 */
+const canApply = computed(() => auth.hasRole('ADOPTER') && !auth.isSystemAdmin)
 const activeTab = ref(isAdmin.value ? 'audit' : 'mine')
 
 const plans = ref<AdoptionPlan[]>([])
@@ -226,15 +226,12 @@ function openAudit(row: AdoptionSummary): void {
 async function submitAudit(): Promise<void> {
   if (!auditTarget.value) return
   const reason = auditForm.reason.trim()
+  const amountChanged = auditForm.amount !== auditTarget.value.amount
   if (auditForm.decision === 'REJECT' && reason.length < 5) {
     ElMessage.warning('驳回理由不少于 5 字')
     return
   }
-  if (
-    auditForm.decision === 'APPROVE'
-    && auditForm.amount !== auditTarget.value.amount
-    && reason.length < 5
-  ) {
+  if (auditForm.decision === 'APPROVE' && amountChanged && reason.length < 5) {
     ElMessage.warning('调整金额时必须填写不少于 5 字的说明')
     return
   }
@@ -243,7 +240,7 @@ async function submitAudit(): Promise<void> {
     const result = await adoptionsApi.auditAdoption(auditTarget.value.adoptionNo, {
       decision: auditForm.decision,
       reason: reason || undefined,
-      amount: auditForm.decision === 'APPROVE' ? auditForm.amount : undefined,
+      amount: auditForm.decision === 'APPROVE' && amountChanged ? auditForm.amount : undefined,
     })
     auditVisible.value = false
     if (result.status === 'PENDING_PAYMENT') {
@@ -289,7 +286,7 @@ onMounted(async () => {
       <template #actions>
         <button v-if="canApply" class="btn" type="button" @click="openApply">提交认养申请</button>
         <button
-          v-else-if="auth.isLoggedIn && !isAdmin"
+          v-else-if="auth.isLoggedIn && !auth.isSystemAdmin"
           class="btn ghost"
           type="button"
           @click="router.push('/me')"

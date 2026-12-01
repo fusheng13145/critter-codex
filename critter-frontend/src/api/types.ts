@@ -84,6 +84,8 @@ export interface Profile {
 
 export interface ApplicationItem {
   id: number
+  userNo: string | null
+  nickname: string | null
   roleCode: string
   roleLabel: string
   status: string

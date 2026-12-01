@@ -41,6 +41,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -123,6 +124,20 @@ class UserServiceTest {
     }
 
     @Test
+    @DisplayName("待审身份申请带回申请人学号与姓名")
+    void pending_applications_expose_applicant_identity() {
+        when(userRoles.selectList(any())).thenReturn(List.of(pendingApplication("ADOPTER")));
+        when(users.selectBatchIds(any())).thenReturn(List.of(student));
+
+        List<UserDtos.ApplicationView> applications = service.pendingApplications();
+
+        assertThat(applications).hasSize(1);
+        assertThat(applications.get(0).userNo()).isEqualTo("2023019001");
+        assertThat(applications.get(0).nickname()).isEqualTo("青檐一号");
+        assertThat(applications.get(0).roleLabel()).isEqualTo("认养人");
+    }
+
+    @Test
     @DisplayName("申请志愿者：落 PENDING 行，不提前拿到角色")
     void apply_role_creates_pending_row() {
         when(users.selectById(1001L)).thenReturn(student);
@@ -142,6 +157,51 @@ class UserServiceTest {
         assertThat(captor.getValue().getRoleCode()).isEqualTo("VOLUNTEER");
         assertThat(captor.getValue().getStatus()).isEqualTo("PENDING");
         assertThat(captor.getValue().getGrantedAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("系统管理员只负责审批，不能申请志愿者或认养人身份")
+    void apply_role_rejected_for_system_admin() {
+        SysUser systemAdmin = new SysUser();
+        systemAdmin.setId(1001L);
+        systemAdmin.setUserNo("2023010102");
+        systemAdmin.setEmail("2023010102@stu.just.edu.cn");
+        systemAdmin.setStatus("ACTIVE");
+        systemAdmin.setPrimaryRole("SYSTEM_ADMIN");
+        systemAdmin.setNickname("系统管理员");
+        when(users.selectById(1001L)).thenReturn(systemAdmin);
+        when(userRoles.selectList(any())).thenReturn(List.of());
+
+        assertThatThrownBy(() -> service.applyRole(1001L,
+                new UserDtos.ApplyRoleRequest("VOLUNTEER", "希望参与校园巡查与投喂点维护", null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("系统管理员只负责身份审批");
+
+        verify(userRoles, never()).insert(any(SysUserRole.class));
+    }
+
+    @Test
+    @DisplayName("动物管理员可以叠加申请认养人身份")
+    void animal_admin_can_apply_adopter() {
+        SysUser animalAdmin = new SysUser();
+        animalAdmin.setId(1001L);
+        animalAdmin.setUserNo("2023010101");
+        animalAdmin.setEmail("2023010101@stu.just.edu.cn");
+        animalAdmin.setStatus("ACTIVE");
+        animalAdmin.setPrimaryRole("ANIMAL_ADMIN");
+        animalAdmin.setNickname("动物管理员");
+        when(users.selectById(1001L)).thenReturn(animalAdmin);
+        when(userRoles.selectList(any())).thenReturn(List.of());
+        when(userRoles.selectCount(any())).thenReturn(0L);
+        when(userRoles.insert(any(SysUserRole.class))).thenAnswer(inv -> {
+            ((SysUserRole) inv.getArgument(0)).setId(91L);
+            return 1;
+        });
+
+        UserDtos.ApplyRoleResponse response = service.applyRole(1001L,
+                new UserDtos.ApplyRoleRequest("ADOPTER", "有稳定住宿与养猫经验，申请认养一只猫", null));
+
+        assertThat(response.status()).isEqualTo("PENDING");
     }
 
     @Test

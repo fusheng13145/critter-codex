@@ -220,11 +220,13 @@ onMounted(load)
           </template>
         </el-table-column>
         <el-table-column prop="result" label="执行结果" min-width="120" show-overflow-tooltip />
-        <el-table-column label="操作" width="130" fixed="right">
+        <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
             <template v-if="isAdmin && row.status === 'PLANNED'">
-              <el-button size="small" type="primary" @click="openComplete(row)">完成</el-button>
-              <el-button size="small" @click="cancelPlan(row)">取消</el-button>
+              <div class="row-actions">
+                <el-button size="small" type="primary" @click="openComplete(row)">完成</el-button>
+                <el-button size="small" @click="cancelPlan(row)">取消</el-button>
+              </div>
             </template>
             <span v-else class="muted">—</span>
           </template>
@@ -325,6 +327,15 @@ onMounted(load)
   grid-template-columns: 100px 1fr;
   gap: 12px;
   align-items: center;
+}
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.row-actions .el-button + .el-button {
+  margin-left: 0;
 }
 .text-danger {
   color: var(--danger);

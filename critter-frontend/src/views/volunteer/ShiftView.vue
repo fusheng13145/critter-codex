@@ -9,7 +9,7 @@ import type { AppealView, ShiftSignupView, ShiftView, SuspensionView } from '@/a
 
 const auth = useAuthStore()
 const isAdmin = computed(() => auth.isAdmin)
-const canVolunteer = computed(() => auth.hasRole('VOLUNTEER'))
+const canVolunteer = computed(() => auth.hasRole('VOLUNTEER') && !auth.isSystemAdmin)
 const tab = ref('week')
 
 const suspension = ref<SuspensionView | null>(null)

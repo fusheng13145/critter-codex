@@ -154,12 +154,31 @@ class AdoptionAuditServiceTests {
     @Test
     @DisplayName("调整金额但没有说明时返回 30301")
     void rejectsAdjustedAmountWithoutExplanation() {
+        when(adoptions.findByNoForUpdate(ADOPTION_NO)).thenReturn(Optional.of(pendingAuditAdoption()));
+
         assertThatThrownBy(() -> service.audit(ADOPTION_NO,
                 new AdoptionAuditCommand(AdoptionDecision.APPROVE, " ", 2800), AUDITOR_ID))
                 .isInstanceOfSatisfying(BusinessException.class,
                         ex -> assertThat(ex.getCode()).isEqualTo(30301));
 
-        verify(adoptions, never()).findByNoForUpdate(any());
+        verify(adoptions, never()).updateAudit(any(), any(), anyLong(), any(), anyInt(), any());
+    }
+
+    @Test
+    @DisplayName("审核金额未变化时无需填写说明")
+    void approvesUnchangedAmountWithoutExplanation() {
+        when(adoptions.findByNoForUpdate(ADOPTION_NO)).thenReturn(Optional.of(pendingAuditAdoption()));
+        when(animals.lockByCode(ANIMAL_CODE))
+                .thenReturn(Optional.of(new AdoptableAnimal(ANIMAL_ID, ANIMAL_CODE, AnimalStatus.ON_CAMPUS)));
+        when(adoptions.findBlockingAdoptionNo(ANIMAL_ID, ADOPTION_NO)).thenReturn(Optional.empty());
+        when(adoptions.updateAudit(eq(ADOPTION_NO), eq(AdoptionStatus.PENDING_PAYMENT), eq(AUDITOR_ID),
+                any(), eq(3000), any(LocalDateTime.class))).thenReturn(1);
+        when(messages.insert(any())).thenReturn(1);
+
+        AuditedAdoption result = service.audit(ADOPTION_NO,
+                new AdoptionAuditCommand(AdoptionDecision.APPROVE, null, 3000), AUDITOR_ID);
+
+        assertThat(result.status()).isEqualTo(AdoptionStatus.PENDING_PAYMENT);
     }
 
     @Test
