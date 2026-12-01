@@ -226,15 +226,12 @@ function openAudit(row: AdoptionSummary): void {
 async function submitAudit(): Promise<void> {
   if (!auditTarget.value) return
   const reason = auditForm.reason.trim()
+  const amountChanged = auditForm.amount !== auditTarget.value.amount
   if (auditForm.decision === 'REJECT' && reason.length < 5) {
     ElMessage.warning('驳回理由不少于 5 字')
     return
   }
-  if (
-    auditForm.decision === 'APPROVE'
-    && auditForm.amount !== auditTarget.value.amount
-    && reason.length < 5
-  ) {
+  if (auditForm.decision === 'APPROVE' && amountChanged && reason.length < 5) {
     ElMessage.warning('调整金额时必须填写不少于 5 字的说明')
     return
   }
@@ -243,7 +240,7 @@ async function submitAudit(): Promise<void> {
     const result = await adoptionsApi.auditAdoption(auditTarget.value.adoptionNo, {
       decision: auditForm.decision,
       reason: reason || undefined,
-      amount: auditForm.decision === 'APPROVE' ? auditForm.amount : undefined,
+      amount: auditForm.decision === 'APPROVE' && amountChanged ? auditForm.amount : undefined,
     })
     auditVisible.value = false
     if (result.status === 'PENDING_PAYMENT') {

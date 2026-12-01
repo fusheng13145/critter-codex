@@ -74,6 +74,9 @@ public class AdoptionAuditService {
         }
 
         int amount = command.amount() == null ? record.amount() : command.amount();
+        if (command.amount() != null && command.amount() != record.amount() && !hasReason(reason)) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, Map.of("field", "reason"));
+        }
 
         AdoptableAnimal animal = animals.lockByCode(record.animalCode())
                 .orElseThrow(() -> new BusinessException(
@@ -116,9 +119,6 @@ public class AdoptionAuditService {
         if (command.decision() == AdoptionDecision.APPROVE) {
             if (command.amount() != null && command.amount() <= 0) {
                 throw new BusinessException(ErrorCode.PARAM_INVALID, Map.of("field", "amount"));
-            }
-            if (command.amount() != null && !hasReason(command.reason())) {
-                throw new BusinessException(ErrorCode.PARAM_INVALID, Map.of("field", "reason"));
             }
             return;
         }
