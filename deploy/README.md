@@ -38,8 +38,9 @@ $env:SPRING_DATASOURCE_URL='jdbc:mysql://127.0.0.1:3306/critter_codex?createData
 $env:SERVER_PORT='8083'
 mvn -B spring-boot:run
 
-# 2) 前端：Vite 代理默认已指向 8083，可用 VITE_API_PROXY 覆盖
+# 2) 前端：默认代理 8080，这里覆盖为 8083
 cd ..\critter-frontend
+$env:VITE_API_PROXY='http://127.0.0.1:8083'
 npm run dev
 ```
 
