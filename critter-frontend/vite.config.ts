@@ -3,7 +3,8 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
-const apiProxy = process.env.VITE_API_PROXY ?? 'http://127.0.0.1:8083'
+// 本地开发默认连 8080（与 README/概要设计一致）；联调 compose 里的 8083 时用环境变量覆盖
+const apiProxy = process.env.VITE_API_PROXY ?? 'http://127.0.0.1:8080'
 
 export default defineConfig({
   plugins: [vue()],
