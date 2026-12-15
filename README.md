@@ -39,7 +39,7 @@ critter-codex/
 | JDK | 21（`C:\Program Files\Java\jdk-21`） |
 | Maven | 3.9+（后端自带 `mvnw.cmd`） |
 | MySQL | 8.0+，字符集 utf8mb4，库名 `critter_codex` |
-| Node.js | 18+（开发构建；部署包静态托管仅需 Node 内置模块） |
+| Node.js | 20.19+ 或 22.12+（Vite 8 要求；部署包静态托管仅需 Node 内置模块） |
 | 端口 | 后端 8080，前端 5173；端口被占用可通过环境变量覆盖 |
 
 ## 四、从源码运行
