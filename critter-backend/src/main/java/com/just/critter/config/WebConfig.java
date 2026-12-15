@@ -40,9 +40,9 @@ public class WebConfig implements WebMvcConfigurer {
      * 03 §3–§8 中鉴权栏为"公开"的接口族（成员 B/C 的域）。
      * 只放行、不强制登录；带了令牌会解析成 {@code AuthContext}，供字段裁剪使用。
      *
-     * <p>{@code /sightings} 在 03 里写的是"登录"，但 B 的控制器目前用 {@code X-User-Id}
-     * 占位、暂未接入 AuthContext，先并入可选鉴权保证联调可用；等 B 切到令牌身份后
-     * 再从这里移除即可（口径偏差已记入成员A交付说明）。</p>
+     * <p>{@code /sightings} 的查询接口对公开页开放；写入接口在控制器内用
+     * {@code @RequireRoles} 与服务层 {@code AuthContext} 二次校验，因此这里只放行、
+     * 不在此处强制登录。公开读取与写入鉴权是两条路径，避免误把匿名读取挡掉。</p>
      */
     private static final String[] OPTIONAL_AUTH = {
             "/api/v1/animals/**",
